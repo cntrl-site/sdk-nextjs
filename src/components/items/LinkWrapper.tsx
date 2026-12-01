@@ -1,4 +1,5 @@
 import React, { CSSProperties, MouseEvent, ReactElement, ReactNode } from 'react';
+import { withTrailingSlash } from '../../utils/withTrailingSlash';
 
 interface Props {
   url?: string;
@@ -77,6 +78,6 @@ function buildValidUrl(url: string): string {
     '#'
   ];
   const protocolCheck = prefixes.some(prefix => url.startsWith(prefix));
-  if (protocolCheck) return url;
+  if (protocolCheck) return withTrailingSlash(url);
   return `//${url}`;
 }
