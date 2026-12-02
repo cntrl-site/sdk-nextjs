@@ -103,4 +103,26 @@ describe('RichTextConverter', () => {
     expect(container.firstElementChild!.className).not.toContain('rt-paragraph');
     expect(styles).not.toContain('cntrl-list');
   });
+  it('renders rich text links to pages with a trailing slash and leaves external ones alone', () => {
+    const source: RichTextSource = {
+      id: 'text',
+      commonParams: {
+        text: 'About Shop\n',
+        blocks: [{
+          start: 0,
+          end: 10,
+          type: 'unstyled',
+          entities: [
+            { start: 0, end: 5, type: 'LINK', data: { url: '/about', target: '_self' } },
+            { start: 6, end: 10, type: 'LINK', data: { url: 'https://example.com/shop', target: '_blank' } }
+          ]
+        }]
+      },
+      layoutParams: { desktop: { rangeStyles: [], textAlign: TextAlign.Left } }
+    } as unknown as RichTextSource;
+    const [content] = converter.toHtml(source, layouts);
+    const { container } = render(<>{content}</>);
+    const hrefs = [...container.querySelectorAll('a')].map(anchor => anchor.getAttribute('href'));
+    expect(hrefs).toEqual(['/about/', 'https://example.com/shop']);
+  });
 });
