@@ -12,7 +12,7 @@ import {
 } from '@cntrl-site/sdk';
 import { LinkWrapper } from '../../components/items/LinkWrapper';
 import { getFontFamilyValue } from '../getFontFamilyValue';
-import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_LINE_ATTRIBUTE, FitSegment, TextFit } from '../Beautify/fitParagraphs';
+import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_LINE_ATTRIBUTE, FIT_WRAP_CLASS, FitSegment, TextFit } from '../Beautify/fitParagraphs';
 
 /** Rich text to draw: a rich text item, or a block of a section's structured content that holds text. */
 export interface RichTextSource {
@@ -435,7 +435,7 @@ function fitSymbols(content: string, start: number, end: number, segments: FitSe
       <span
         key={from}
         {...{ [FIT_LINE_ATTRIBUTE]: '' }}
-        className={segment.hyphen && to === segment.end ? FIT_HYPHEN_CLASS : undefined}
+        className={to !== segment.end ? undefined : segment.hyphen ? FIT_HYPHEN_CLASS : segment.wrap ? FIT_WRAP_CLASS : undefined}
         style={{
           whiteSpace: 'pre',
           ...(segment.letterSpacing !== undefined ? { letterSpacing: `${segment.letterSpacing}px` } : {}),

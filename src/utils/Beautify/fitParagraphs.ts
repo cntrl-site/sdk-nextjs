@@ -6,6 +6,8 @@ export interface FitSegment {
   letterSpacing?: number;
   wordSpacing?: number;
   hyphen?: true;
+  // the browser may wrap right after the segment, where it would not on its own
+  wrap?: true;
 }
 
 export type TextFit = Record<number, FitSegment[]>;
@@ -19,8 +21,11 @@ export interface FitOptions {
 export const FIT_BLOCK_ATTRIBUTE = 'data-rt-block';
 export const FIT_LINE_ATTRIBUTE = 'data-rt-line';
 export const FIT_HYPHEN_CLASS = 'rt-hyphen';
+export const FIT_WRAP_CLASS = 'rt-wrap';
 
 const FIT_MARGIN = 0.5;
+// a box at or near zero width still gets its lines fitted, a letter per line
+const MIN_FIT_WIDTH = 0.01;
 
 export function fitParagraphs(container: HTMLElement, options: FitOptions): TextFit {
   const fit: TextFit = {};
@@ -30,7 +35,7 @@ export function fitParagraphs(container: HTMLElement, options: FitOptions): Text
     if (paragraphStyle.display === 'none') continue;
     const width = Number.parseFloat(paragraphStyle.width);
     const { text, runs } = readRuns(paragraph, styles);
-    const layout = layoutParagraph(text.replace(/\n$/, ''), runs, { ...options, width: width - FIT_MARGIN });
+    const layout = layoutParagraph(text.replace(/\n$/, ''), runs, { ...options, width: Math.max(width - FIT_MARGIN, MIN_FIT_WIDTH) });
     if (layout.lines.length === 0) continue;
     fit[Number(paragraph.getAttribute(FIT_BLOCK_ATTRIBUTE))] = toSegments(text, runs, layout);
   }
@@ -86,8 +91,13 @@ function toSegments(text: string, runs: StyledRun[], layout: ParagraphLayout): F
         end: symbols(end),
         ...(line.letter ? { letterSpacing: run.style.letterSpacing + line.letter } : {}),
         ...(line.word ? { wordSpacing: run.style.wordSpacing + line.word } : {}),
-        ...(line.hyphen && end === line.end ? { hyphen: true as const } : {})
+        ...(line.hyphen && end === line.end ? { hyphen: true as const } : {}),
+        ...(line.wrapAfter === end - 1 ? { wrap: true as const } : {})
       });
+    }
+    // a line broken at a non-breaking space wraps after that space, outside of the line
+    if (line.wrapAfter === line.end) {
+      segments.push({ start: symbols(line.end), end: symbols(line.end + 1), wrap: true });
     }
   }
   return segments;

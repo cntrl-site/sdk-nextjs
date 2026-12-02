@@ -19,7 +19,7 @@ import { RICH_TEXT_LAYOUT_PENDING_CLASS } from '../../../utils/RichTextConverter
 import { getHeadingTag } from '../../../utils/getHeadingTag';
 import { detectLang } from '../../../utils/detectLang';
 import { isEnglishText } from '../../../utils/Beautify/englishRules';
-import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS } from '../../../utils/Beautify/fitParagraphs';
+import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_WRAP_CLASS } from '../../../utils/Beautify/fitParagraphs';
 import { parseSizing } from '../useSizing';
 import { useBeautify } from './useBeautify';
 
@@ -114,6 +114,9 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
           }
           .rich-text-wrapper-${item.id} .${FIT_HYPHEN_CLASS}::after {
             content: "-\\200B";
+          }
+          .rich-text-wrapper-${item.id} .${FIT_WRAP_CLASS}::after {
+            content: "\\200B";
           }
         ` : ''}
         {`${getLayoutStyles(layouts, layoutValues, ([area, layoutParams]) => {

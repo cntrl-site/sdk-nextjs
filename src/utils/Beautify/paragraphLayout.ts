@@ -26,6 +26,8 @@ export interface LayoutLine {
   letter: number;
   word: number;
   hyphen: boolean;
+  // offset of a character the line ends after but the browser would not wrap at on its own
+  wrapAfter?: number;
 }
 
 export interface ParagraphLayout {
@@ -43,6 +45,7 @@ export interface LayoutOptions {
 export type Measure = (text: string, style: RunStyle, prevChar?: string) => number;
 
 const SPACE = /[ \xA0]/;
+const NBSP = '\u00A0';
 const HARD_BREAK_AFTER = /[—–-]/;
 const MIN_HYPHENATED_WORD = 6;
 const EMPTY: ParagraphLayout = { lines: [], groups: [] };
@@ -72,6 +75,10 @@ export function layoutParagraph(
       const isLast = index === lines.length - 1;
       const target = line.width > options.width || (options.justify && !isLast) ? options.width : line.width;
       const style = styleAt(start);
+      const { brk } = line;
+      const wrapAfter = brk.kind === 'space' && text[end] === NBSP
+        ? end
+        : brk.emergency && brk.kind === 'hard' ? end - 1 : undefined;
       const spacing = distributeSpacing({
         width: line.width,
         target,
@@ -80,7 +87,7 @@ export function layoutParagraph(
         fontSize: style.fontSize,
         spaceWidth: measure(' ', style)
       });
-      return { start, end, ...spacing, hyphen: line.brk.kind === 'soft' };
+      return { start, end, ...spacing, hyphen: brk.kind === 'soft', ...(wrapAfter !== undefined ? { wrapAfter } : {}) };
     })
   };
 }
@@ -95,6 +102,7 @@ function buildPieces(
   const n = text.length;
   const cut = Array.from({ length: n + 1 }, () => false);
   const kind: Array<'hard' | 'soft' | undefined> = Array.from({ length: n + 1 });
+  const emergency = new Set<number>();
   for (let i = 0; i < n; i++) {
     if (SPACE.test(text[i])) {
       cut[i] = true;
@@ -116,6 +124,18 @@ function buildPieces(
     cut[index] = true;
     kind[index] = 'soft';
   }
+  for (const token of text.matchAll(/[^ \xA0]+/g)) {
+    const from = token.index!;
+    const to = from + token[0].length;
+    if (spanWidth(text, from, to, styleAt, measure) <= options.width) continue;
+    // a word wider than the line may be cut anywhere, hyphenated between letters
+    for (let i = from + 1; i < to; i++) {
+      if (kind[i] || /[\p{M}\uDC00-\uDFFF]/u.test(text[i])) continue;
+      cut[i] = true;
+      kind[i] = /\p{L}/u.test(text[i - 1]) && /\p{L}/u.test(text[i]) ? 'soft' : 'hard';
+      emergency.add(i);
+    }
+  }
 
   const pieces: Piece[] = [];
   const ranges: Array<{ start: number }> = [];
@@ -133,8 +153,8 @@ function buildPieces(
       spaces: isSpace ? 1 : 0
     });
     ranges.push({ start });
-    if (isSpace && !glue.has(start)) {
-      breaks.push({ lineEnd: index, nextStart: index + 1, kind: 'space', hyphenWidth: 0 });
+    if (isSpace) {
+      breaks.push({ lineEnd: index, nextStart: index + 1, kind: 'space', hyphenWidth: 0, ...(glue.has(start) ? { emergency: true } : {}) });
     }
     const after = i < n ? kind[i] : undefined;
     if (after) {
@@ -142,7 +162,8 @@ function buildPieces(
         lineEnd: index + 1,
         nextStart: index + 1,
         kind: after,
-        hyphenWidth: after === 'soft' ? measure('-', style) : 0
+        hyphenWidth: after === 'soft' ? measure('-', style) : 0,
+        ...(emergency.has(i) ? { emergency: true as const } : {})
       });
     }
     start = i;
@@ -182,6 +203,17 @@ function findGroups(text: string, glue: Set<number>): Array<[number, number]> {
     else groups.push([from, to]);
   }
   return groups;
+}
+
+function spanWidth(text: string, from: number, to: number, styleAt: (offset: number) => RunStyle, measure: Measure): number {
+  let width = 0;
+  let start = from;
+  for (let i = from + 1; i <= to; i++) {
+    if (i < to && styleAt(i) === styleAt(start)) continue;
+    width += measure(text.slice(start, i), styleAt(start), start > 0 ? text[start - 1] : ' ');
+    start = i;
+  }
+  return width;
 }
 
 function runStyleLookup(runs: StyledRun[]): (offset: number) => RunStyle {

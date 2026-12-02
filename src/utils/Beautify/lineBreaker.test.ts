@@ -100,6 +100,19 @@ describe('breakLines', () => {
     expect(layout('aaaa bbbb cccc dddd eeee', 19).text).toEqual(['aaaa bbbb cccc', 'dddd eeee']);
   });
 
+  it('never leaves a hyphenated tail and one word on the last line', () => {
+    expect(layout('aaaa bbbb ccc|dddd eeee', 14).text).toEqual(['aaaa bbbb', 'cccdddd eeee']);
+  });
+
+  it('never leaves only a hyphenated tail on the last line', () => {
+    expect(layout('aaaa bbbb cccc ddd|eeee', 15).text).toEqual(['aaaa bbbb', 'cccc dddeeee']);
+  });
+
+  it('keeps at least two words on the last line of a longer paragraph', () => {
+    const { text } = layout('aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii', 14);
+    expect(text[text.length - 1].split(' ').length).toBeGreaterThanOrEqual(2);
+  });
+
   it('keeps a lone word when nothing around it can share its line', () => {
     expect(layout('aaaa bbbb ccc|dddd|eeee', 15).text).toEqual(['aaaa bbbb ccc-', 'ddddeeee']);
     expect(layout('aaaaaaaa', 5).text).toEqual(['aaaaaaaa']);

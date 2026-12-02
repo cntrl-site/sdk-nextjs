@@ -11,6 +11,8 @@ export interface Break {
   nextStart: number;
   kind: BreakKind;
   hyphenWidth: number;
+  // only taken when no regular break fits the line: inside a glued group or an overlong word
+  emergency?: true;
 }
 
 export interface Line {
@@ -40,6 +42,7 @@ export const defaultBreakerOptions: Omit<BreakerOptions, 'width'> = {
 
 const LINE_COST = 10000;
 const LONE_WORD_COST = LINE_COST * 2;
+const OVERFLOW_COST = LINE_COST * 1000;
 
 export function breakLines(pieces: Piece[], breaks: Break[], options: BreakerOptions): Line[] {
   return new LineBreaker(pieces, breaks, options).run();
@@ -49,6 +52,7 @@ class LineBreaker {
   private readonly widths: number[] = [0];
   private readonly chars: number[] = [0];
   private readonly spaces: number[] = [0];
+  private lastStart = Infinity;
 
   constructor(
     private readonly pieces: Piece[],
@@ -64,6 +68,22 @@ class LineBreaker {
 
   run(): Line[] {
     if (this.pieces.length === 0) return [];
+    const free = this.layout(Infinity);
+    const lastStart = this.latestLastLineStart();
+    if (lastStart === undefined || free[free.length - 1].start <= lastStart) return free;
+    const constrained = this.layout(lastStart);
+    const kept = constrained[constrained.length - 1].start <= lastStart
+      && this.overflow(constrained) <= this.overflow(free);
+    return kept ? constrained : free;
+  }
+
+  private overflow(lines: Line[]): number {
+    const max = this.options.width * (1 + this.options.calibratedThreshold);
+    return lines.reduce((sum, line) => sum + Math.max(0, line.width - max), 0);
+  }
+
+  private layout(lastStart: number): Line[] {
+    this.lastStart = lastStart;
     let lines = this.calibrated();
     const { width, bigGap } = this.options;
     const hasBigGap = lines.slice(0, -1).some(line => width - line.width > bigGap * width);
@@ -135,9 +155,24 @@ class LineBreaker {
     let best: Break | undefined;
     let bestWhole: Break | undefined;
     let bestAnyHyphen: Break | undefined;
+    let rescue: Break | undefined;
+    let bare: Break | undefined;
+    let narrowest: Break | undefined;
+    const stuck = this.isStuck(start, max);
     for (const brk of this.breaksFrom(start)) {
+      if (brk.emergency) {
+        if (!stuck) continue;
+        narrowest ??= withoutHyphen(brk);
+        if (brk.nextStart > maxNextStart || this.leavesShortLastLine(brk)) continue;
+        const w = this.lineWidth(start, brk);
+        // a glued space splits fewer words than a cut inside one
+        if (w <= max && (brk.kind === 'space' || rescue?.kind !== 'space')) rescue = brk;
+        else if (w - brk.hyphenWidth <= max) bare = withoutHyphen(brk);
+        continue;
+      }
       first ??= brk;
       if (brk.nextStart > maxNextStart) break;
+      if (this.leavesShortLastLine(brk)) continue;
       const w = this.lineWidth(start, brk);
       if (w - brk.hyphenWidth > max) break;
       if (w > max) continue;
@@ -146,7 +181,9 @@ class LineBreaker {
       best = brk;
       if (brk.kind !== 'soft') bestWhole = brk;
     }
-    if (!best) return bestAnyHyphen ?? first!;
+    // a cut without its hyphen fits a box narrower than a letter and a hyphen;
+    // when not even a single letter fits, the narrowest cut overflows the least
+    if (!best) return bestAnyHyphen ?? rescue ?? bare ?? narrowest ?? first!;
     if (
       best.kind === 'soft'
       && bestWhole
@@ -183,16 +220,20 @@ class LineBreaker {
       let bestCost = Infinity;
       let bestBrk: Break | undefined;
       const earliestEnd = this.earliestEnd(start);
+      const stuck = this.isStuck(start, max);
       for (const brk of this.breaksFrom(start)) {
+        if (brk.emergency && !stuck) continue;
+        if (this.leavesShortLastLine(brk)) continue;
         const w = this.lineWidth(start, brk);
         const rest = best.get(brk.nextStart);
         const overflows = w - brk.hyphenWidth > max;
         if (overflows && bestBrk) break;
         if (!rest || brk.lineEnd < earliestEnd) continue;
-        const cost = (overflows || w > max ? LINE_COST * 10 : this.lineCost(start, w, brk)) + rest.cost;
+        const cut = brk.emergency && w > max && !overflows ? withoutHyphen(brk) : brk;
+        const cost = (overflows ? OVERFLOW_COST : this.lineCost(start, this.lineWidth(start, cut), cut)) + rest.cost;
         if (cost < bestCost) {
           bestCost = cost;
-          bestBrk = brk;
+          bestBrk = cut;
         }
         if (overflows) break;
       }
@@ -213,11 +254,22 @@ class LineBreaker {
     const { width } = this.options;
     const wholeFits: number[] = [];
     for (const brk of this.breaksFrom(start)) {
+      if (brk.emergency) continue;
       const w = this.lineWidth(start, brk);
       if (w - brk.hyphenWidth > width) break;
       if (brk.kind !== 'soft' && w <= width) wholeFits.push(brk.lineEnd);
     }
     return wholeFits.length >= 2 ? wholeFits[wholeFits.length - 2] : 0;
+  }
+
+  private isStuck(start: number, max: number): boolean {
+    for (const brk of this.breaksFrom(start)) {
+      if (brk.emergency) continue;
+      const w = this.lineWidth(start, brk);
+      if (w <= max) return false;
+      if (w - brk.hyphenWidth > max) return true;
+    }
+    return true;
   }
 
   private cost(lines: Line[]): number {
@@ -226,7 +278,8 @@ class LineBreaker {
 
   private lineCost(start: number, w: number, brk: Break): number {
     const fill = w / this.options.width;
-    const base = LINE_COST + (this.isLoneWord(start, brk) ? LONE_WORD_COST : 0);
+    const overflow = fill > 1 + this.options.calibratedThreshold ? OVERFLOW_COST : 0;
+    const base = LINE_COST + overflow + (this.isLoneWord(start, brk) ? LONE_WORD_COST : 0);
     if (brk.kind === 'end') return base + (fill > 1 ? ((fill - 1) * 100) ** 2 * 2 : 0);
     const shape = fill <= 1 ? ((1 - fill) * 100) ** 2 : ((fill - 1) * 100) ** 2 * 2;
     return base + shape + (brk.kind === 'soft' ? 25 : 0);
@@ -235,6 +288,22 @@ class LineBreaker {
   private isLoneWord(start: number, brk: Break): boolean {
     if (start === 0 && brk.kind === 'end') return false;
     return this.spaces[brk.lineEnd] - this.spaces[start] === 0;
+  }
+
+  private leavesShortLastLine(brk: Break): boolean {
+    return brk.kind !== 'end' && brk.nextStart > this.lastStart;
+  }
+
+  private latestLastLineStart(): number | undefined {
+    let textEnd = this.pieces.length;
+    while (textEnd > 0 && this.pieces[textEnd - 1].spaces > 0) textEnd--;
+    let latest = this.spaces[textEnd] > 0 ? 0 : undefined;
+    for (const brk of this.breaks) {
+      if (brk.kind === 'space' && !brk.emergency && brk.nextStart < textEnd && this.spaces[textEnd] > this.spaces[brk.nextStart]) {
+        latest = brk.nextStart;
+      }
+    }
+    return latest;
   }
 
   private lastSpaceBefore(index: number): number {
@@ -267,4 +336,8 @@ class LineBreaker {
     }
     for (let i = lo; i < this.breaks.length; i++) yield this.breaks[i];
   }
+}
+
+function withoutHyphen(brk: Break): Break {
+  return brk.kind === 'soft' ? { ...brk, kind: 'hard', hyphenWidth: 0 } : brk;
 }

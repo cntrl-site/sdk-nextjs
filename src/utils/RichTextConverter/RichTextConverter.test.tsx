@@ -127,6 +127,25 @@ describe('RichTextConverter', () => {
     expect(first.textContent).toBe('Read on 😀 hyphenation\n');
   });
 
+  it('lets lines wrap after a segment marked to wrap, inside a word or at a non-breaking space', () => {
+    const source = text([{ text: '12345 a\u00A0b' }]);
+    const [content] = converter.toHtml(source, layouts, {
+      fit: {
+        0: [
+          { start: 0, end: 3, wrap: true },
+          { start: 3, end: 5 },
+          { start: 6, end: 7 },
+          { start: 7, end: 8, wrap: true },
+          { start: 8, end: 9 }
+        ]
+      }
+    });
+    const { container } = render(<>{content}</>);
+    const wrapped = [...container.querySelectorAll<HTMLElement>('[data-rt-line].rt-wrap')];
+    expect(wrapped.map(line => line.textContent)).toEqual(['123', '\u00A0']);
+    expect(container.textContent).toBe('12345 a\u00A0b\n');
+  });
+
   it('leaves text without lists as it was', () => {
     const [content, styles] = converter.toHtml(text([{ text: 'Plain' }]), layouts);
     const { container } = render(<>{content}</>);
