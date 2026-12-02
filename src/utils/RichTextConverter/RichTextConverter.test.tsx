@@ -97,6 +97,36 @@ describe('RichTextConverter', () => {
     expect(divStyles).not.toContain('margin: 0');
   });
 
+  it('draws fitted lines each on one row with their own spacing, across the text\'s ranges, the space between lines left as it is', () => {
+    const source = text([{ text: 'Read on 😀 hyphenation' }, { text: 'Next' }]);
+    const [unfitted] = converter.toHtml(source, layouts);
+    expect(render(<>{unfitted}</>).container.querySelector('[data-rt-block]')).toBeNull();
+
+    const [content] = converter.toHtml(source, layouts, {
+      fit: {
+        0: [
+          { start: 0, end: 4, letterSpacing: 1.5 },
+          { start: 4, end: 9, letterSpacing: 1.5, wordSpacing: 2 },
+          { start: 10, end: 16, hyphen: true },
+          { start: 16, end: 21 }
+        ]
+      }
+    });
+    const { container } = render(<>{content}</>);
+    const [first, second] = [...container.children] as HTMLElement[];
+    expect(first.getAttribute('data-rt-block')).toBe('0');
+    expect(second.getAttribute('data-rt-block')).toBe('1');
+    expect(second.querySelector('[data-rt-line]')).toBeNull();
+    const lines = [...first.querySelectorAll<HTMLElement>('[data-rt-line]')];
+    expect(lines.map(line => line.textContent)).toEqual(['Read', ' on 😀', 'hyphen', 'ation']);
+    expect(lines.every(line => line.style.whiteSpace === 'pre')).toBe(true);
+    expect(lines[0].style.letterSpacing).toBe('1.5px');
+    expect(lines[1].style.wordSpacing).toBe('2px');
+    expect(lines[0].parentElement!.className).toBe('s-0-4');
+    expect(lines.map(line => line.className)).toEqual(['', '', 'rt-hyphen', '']);
+    expect(first.textContent).toBe('Read on 😀 hyphenation\n');
+  });
+
   it('leaves text without lists as it was', () => {
     const [content, styles] = converter.toHtml(text([{ text: 'Plain' }]), layouts);
     const { container } = render(<>{content}</>);

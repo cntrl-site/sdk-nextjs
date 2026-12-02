@@ -1,6 +1,6 @@
 import { FC, useEffect, useId, useMemo, useState } from 'react';
 import { CntrlColor } from '@cntrl-site/color';
-import { getLayoutStyles, Hyphens, RichTextItem as TRichTextItem } from '@cntrl-site/sdk';
+import { BeautifyMode, getLayoutStyles, Hyphens, RichTextItem as TRichTextItem, TextAlign } from '@cntrl-site/sdk';
 import JSXStyle from 'styled-jsx/style';
 import { ItemProps } from '../Item';
 import { useRichTextItem } from './useRichTextItem';
@@ -18,6 +18,10 @@ import { RichTextGeometryController } from '../../../ItemGeometry/RichTextGeomet
 import { RICH_TEXT_LAYOUT_PENDING_CLASS } from '../../../utils/RichTextConverter/RichTextConverter';
 import { getHeadingTag } from '../../../utils/getHeadingTag';
 import { detectLang } from '../../../utils/detectLang';
+import { isEnglishText } from '../../../utils/Beautify/englishRules';
+import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS } from '../../../utils/Beautify/fitParagraphs';
+import { parseSizing } from '../useSizing';
+import { useBeautify } from './useBeautify';
 
 export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, onResize, interactionCtrl, onVisibilityChange }) => {
   const reactId = useId();
@@ -63,9 +67,17 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
     return alpha > 0;
   });
   const isInteractive = colorAlpha !== 0 || hasVisibleRangeColors;
-  const [content, styles] = useRichTextItem(item);
   const Wrapper = (getHeadingTag(item) ?? 'div') as 'div';
   const lang = useMemo(() => detectLang(item.commonParams.text), [item.commonParams.text]);
+  const layoutParams = layoutId ? item.layoutParams[layoutId] : undefined;
+  const beautify = layoutParams?.beautify;
+  const fit = useBeautify(ref, {
+    enabled: (beautify === BeautifyMode.All || beautify === BeautifyMode.Typography) && parseSizing(xSizing).x !== 'auto',
+    english: isEnglishText(item.commonParams.text, lang),
+    justify: layoutParams?.textAlign === TextAlign.Justify,
+    fitKey: [layoutId, item.commonParams.text, letterSpacing, wordSpacing, exemplary].join('|')
+  });
+  const [content, styles] = useRichTextItem(item, fit);
   useEffect(() => {
     onVisibilityChange?.(isInteractive);
   }, [isInteractive, onVisibilityChange]);
@@ -87,6 +99,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
           ...(columnsEnabled ? { columnCount: columns, columnFill: 'balance' as const } : {}),
           ...(columnsEnabled && columnGutter !== undefined ? { columnGap: `${Math.round(columnGutter * exemplary)}px` } : {}),
           ...(hyphens !== undefined ? { hyphens, WebkitHyphens: hyphens } : {}),
+          ...(fit ? { hyphens: 'manual' as const, WebkitHyphens: 'manual' as const } : {}),
           willChange: blur !== 0 && blur !== undefined ? 'transform' : 'unset',
           transition
         }}
@@ -95,6 +108,14 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
       </Wrapper>
       <JSXStyle id={id}>
         {styles}
+        {fit ? `
+          .rich-text-wrapper-${item.id} [${FIT_BLOCK_ATTRIBUTE}] {
+            overflow-wrap: normal;
+          }
+          .rich-text-wrapper-${item.id} .${FIT_HYPHEN_CLASS}::after {
+            content: "-\\200B";
+          }
+        ` : ''}
         {`${getLayoutStyles(layouts, layoutValues, ([area, layoutParams]) => {
           const color = CntrlColor.parse(layoutParams.color);
           const columns = layoutParams.columns ?? 1;
