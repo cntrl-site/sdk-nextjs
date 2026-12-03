@@ -19,7 +19,7 @@ import { RICH_TEXT_LAYOUT_PENDING_CLASS } from '../../../utils/RichTextConverter
 import { getHeadingTag } from '../../../utils/getHeadingTag';
 import { detectLang } from '../../../utils/detectLang';
 import { isEnglishText } from '../../../utils/Beautify/englishRules';
-import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_WRAP_CLASS } from '../../../utils/Beautify/fitParagraphs';
+import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_READY_ATTRIBUTE, FIT_WRAP_CLASS } from '../../../utils/Beautify/fitParagraphs';
 import { parseSizing } from '../useSizing';
 import { useBeautify } from './useBeautify';
 
@@ -71,8 +71,8 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
   const lang = useMemo(() => detectLang(item.commonParams.text), [item.commonParams.text]);
   const layoutParams = layoutId ? item.layoutParams[layoutId] : undefined;
   const beautify = layoutParams?.beautify;
-  const fit = useBeautify(ref, {
-    enabled: (beautify === BeautifyMode.All || beautify === BeautifyMode.Typography) && parseSizing(xSizing).x !== 'auto',
+  const { fit, ready: fitReady } = useBeautify(ref, {
+    enabled: isFitted(beautify, xSizing),
     english: isEnglishText(item.commonParams.text, lang),
     justify: layoutParams?.textAlign === TextAlign.Justify,
     fitKey: [layoutId, item.commonParams.text, letterSpacing, wordSpacing, exemplary].join('|')
@@ -87,6 +87,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
       <Wrapper
         lang={lang}
         ref={setRef}
+        {...(layoutId && (!fit || fitReady) ? { [FIT_READY_ATTRIBUTE]: '' } : {})}
         className={`rich-text-wrapper-${item.id}${layoutId ? '' : ` ${RICH_TEXT_LAYOUT_PENDING_CLASS}`}`}
         style={{
           ...(blur !== undefined ? { filter: `blur(${blur as number * 100}vw)` } : {}),
@@ -108,7 +109,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
       </Wrapper>
       <JSXStyle id={id}>
         {styles}
-        {fit ? `
+        {`
           .rich-text-wrapper-${item.id} [${FIT_BLOCK_ATTRIBUTE}] {
             overflow-wrap: normal;
           }
@@ -118,13 +119,18 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
           .rich-text-wrapper-${item.id} .${FIT_WRAP_CLASS}::after {
             content: "\\200B";
           }
-        ` : ''}
+        `}
         {`${getLayoutStyles(layouts, layoutValues, ([area, layoutParams]) => {
           const color = CntrlColor.parse(layoutParams.color);
           const columns = layoutParams.columns ?? 1;
           const columnsEnabled = columns > 1;
           const hyphens = layoutParams.hyphens ?? Hyphens.None;
           return (`
+            ${isFitted(layoutParams.beautify, layoutParams.sizing) ? `
+              .rich-text-wrapper-${item.id}:not([${FIT_READY_ATTRIBUTE}]) {
+                visibility: hidden;
+              }
+            ` : ''}
             .rich-text-wrapper-${item.id} {
               margin: 0;
               font-size: ${layoutParams.fontSize * 100}vw;
@@ -164,3 +170,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
     </>
   );
 };
+
+function isFitted(beautify: BeautifyMode | undefined, sizing: string | undefined): boolean {
+  return (beautify === BeautifyMode.All || beautify === BeautifyMode.Typography) && parseSizing(sizing).x !== 'auto';
+}
