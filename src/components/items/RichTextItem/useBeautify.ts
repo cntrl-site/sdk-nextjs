@@ -12,11 +12,20 @@ interface Options {
   fitKey: string;
 }
 
-const NO_FIT: TextFit = {};
+interface Beautify {
+  fit: TextFit | undefined;
+  ready: boolean;
+}
 
-export function useBeautify(container: HTMLElement | null, { enabled, english, justify, fitKey }: Options): TextFit | undefined {
+const NO_FIT: TextFit = {};
+const READY_TIMEOUT = 3000;
+
+export function useBeautify(container: HTMLElement | null, { enabled, english, justify, fitKey }: Options): Beautify {
   const [fit, setFit] = useState<TextFit>(NO_FIT);
+  const [ready, setReady] = useState(false);
   const [hyphenate, setHyphenate] = useState<Hyphenate>();
+  const [hyphenationFailed, setHyphenationFailed] = useState(false);
+  const hyphenationSettled = !english || hyphenate !== undefined || hyphenationFailed;
 
   useEffect(() => {
     if (!enabled || !english || hyphenate) return;
@@ -25,11 +34,18 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
       if (active) setHyphenate(() => loaded);
     }).catch((error) => {
       console.warn('Beautify: hyphenation patterns failed to load, lines are fitted without hyphens.', error);
+      if (active) setHyphenationFailed(true);
     });
     return () => {
       active = false;
     };
   }, [enabled, english, hyphenate]);
+
+  useEffect(() => {
+    if (!enabled || ready) return;
+    const timeout = setTimeout(() => setReady(true), READY_TIMEOUT);
+    return () => clearTimeout(timeout);
+  }, [enabled, ready]);
 
   useEffect(() => {
     if (!enabled || !container) {
@@ -38,12 +54,14 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
     }
     let active = true;
     let frame = 0;
+    let fontsReady = !document.fonts;
     const update = () => {
       if (!active) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const next = fitParagraphs(container, { english, justify, hyphenate });
         setFit(current => isEqual(current, next) ? current : next);
+        if (fontsReady && hyphenationSettled) setReady(true);
       });
     };
     const onFontsLoaded = () => {
@@ -51,7 +69,10 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
       update();
     };
     update();
-    document.fonts?.ready.then(onFontsLoaded);
+    document.fonts?.ready.then(() => {
+      fontsReady = true;
+      onFontsLoaded();
+    });
     document.fonts?.addEventListener('loadingdone', onFontsLoaded);
     const observer = new ResizeObserver(update);
     observer.observe(container);
@@ -61,7 +82,7 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
       observer.disconnect();
       document.fonts?.removeEventListener('loadingdone', onFontsLoaded);
     };
-  }, [enabled, container, english, justify, hyphenate, fitKey]);
+  }, [enabled, container, english, justify, hyphenate, hyphenationSettled, fitKey]);
 
-  return enabled ? fit : undefined;
+  return { fit: enabled ? fit : undefined, ready };
 }
