@@ -12,6 +12,7 @@ import {
 } from '@cntrl-site/sdk';
 import { LinkWrapper } from '../../components/items/LinkWrapper';
 import { getFontFamilyValue } from '../getFontFamilyValue';
+import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_LINE_ATTRIBUTE, FIT_WRAP_CLASS, FitSegment, TextFit } from '../Beautify/fitParagraphs';
 
 /** Rich text to draw: a rich text item, or a block of a section's structured content that holds text. */
 export interface RichTextSource {
@@ -39,6 +40,7 @@ interface ToHtmlOptions {
    * span keeps none of its own margins, so the text looks the same whichever it is drawn in.
    */
   paragraphTag?: 'div' | 'p' | 'span';
+  fit?: TextFit;
 }
 
 interface StyleGroup {
@@ -112,7 +114,7 @@ export class RichTextConverter {
   toHtml(
     richText: RichTextSource,
     layouts: Layout[],
-    { isScaledToViewport = true, paragraphTag: Paragraph = 'div' }: ToHtmlOptions = {}
+    { isScaledToViewport = true, paragraphTag: Paragraph = 'div', fit }: ToHtmlOptions = {}
   ): [ReactNode[], string, string | undefined] {
     const { text, blocks = [] } = richText.commonParams;
     const hasLists = blocks.some(block => block.type in LIST_ITEM_CLASSES);
@@ -161,6 +163,8 @@ export class RichTextConverter {
           styles: this.normalizeStyles(styles, entities)
         });
       });
+      const segments = fit?.[blockIndex];
+      const fitted = (start: number, end: number) => fitSymbols(content, start, end, segments);
       const sameLayouts = groupBy(newStylesGroup, (item) => this.serializeRanges(item.styles ?? []));
       for (const group of Object.values(sameLayouts)) {
         const blockClass = `rt_${richText.id}-b${blockIndex}_${layouts.map(l => group.some(g => g.layout === l.id) ? '1' : '0').join('')}`;
@@ -184,7 +188,7 @@ export class RichTextConverter {
           if (offset < entity.start) {
             kids.push(
               <span>
-                {sliceSymbols(content, offset, entity.start)}
+                {fitted(offset, entity.start)}
               </span>
             );
             offset = entity.start;
@@ -193,13 +197,13 @@ export class RichTextConverter {
             if (offset < style.start) {
               entityKids.push(
                 <span>
-                  {sliceSymbols(content, offset, style.start)}
+                  {fitted(offset, style.start)}
                 </span>
               );
             }
             entityKids.push(
               <span key={style.start} className={`s-${style.start}-${style.end}`}>
-                {sliceSymbols(content, style.start, style.end)}
+                {fitted(style.start, style.end)}
               </span>
             );
             offset = style.end;
@@ -207,7 +211,7 @@ export class RichTextConverter {
           if (offset < entity.end) {
             entityKids.push(
               <span>
-                {sliceSymbols(content, offset, entity.end)}
+                {fitted(offset, entity.end)}
               </span>
             );
             offset = entity.end;
@@ -221,7 +225,7 @@ export class RichTextConverter {
         if (offset < getSymbolsCount(content)) {
           kids.push(
             <span>
-              {sliceSymbols(content, offset)}
+              {fitted(offset, getSymbolsCount(content))}
             </span>
           );
         }
@@ -263,7 +267,8 @@ export class RichTextConverter {
             }
           }
         }
-        root.push(<Paragraph key={blockClass} className={`${blockClass}${typeClass}`}>{kids}</Paragraph>);
+        const fitAttributes = fit ? { [FIT_BLOCK_ATTRIBUTE]: blockIndex } : {};
+        root.push(<Paragraph key={blockClass} className={`${blockClass}${typeClass}`} {...fitAttributes}>{kids}</Paragraph>);
         // each layout shows or hides the paragraph itself
         if (Paragraph !== 'div') paragraphRules.push(`.${blockClass} { margin: 0; }`);
       }
@@ -415,6 +420,35 @@ function getScaledValue(value: string | undefined, exemplary: number, isLayoutDe
 function getResolvedValue(value: string | undefined, name: string) {
   if (name !== 'COLOR' && name !== 'HIGHLIGHT') return value;
   return value ? CntrlColor.parse(value).toCss() : value;
+}
+
+function fitSymbols(content: string, start: number, end: number, segments: FitSegment[] | undefined): ReactNode {
+  if (!segments) return sliceSymbols(content, start, end);
+  const nodes: ReactNode[] = [];
+  let offset = start;
+  for (const segment of segments) {
+    const from = Math.max(segment.start, start);
+    const to = Math.min(segment.end, end);
+    if (from >= to) continue;
+    if (offset < from) nodes.push(sliceSymbols(content, offset, from));
+    nodes.push(
+      <span
+        key={from}
+        {...{ [FIT_LINE_ATTRIBUTE]: '' }}
+        className={to !== segment.end ? undefined : segment.hyphen ? FIT_HYPHEN_CLASS : segment.wrap ? FIT_WRAP_CLASS : undefined}
+        style={{
+          whiteSpace: 'pre',
+          ...(segment.letterSpacing !== undefined ? { letterSpacing: `${segment.letterSpacing}px` } : {}),
+          ...(segment.wordSpacing !== undefined ? { wordSpacing: `${segment.wordSpacing}px` } : {})
+        }}
+      >
+        {sliceSymbols(content, from, to)}
+      </span>
+    );
+    offset = to;
+  }
+  if (offset < end) nodes.push(sliceSymbols(content, offset, end));
+  return nodes;
 }
 
 function sliceSymbols(text: string, start: number, end: number = Number.NaN): string {
