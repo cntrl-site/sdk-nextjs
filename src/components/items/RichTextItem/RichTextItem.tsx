@@ -72,7 +72,6 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
   const beautify = layoutParams?.beautify;
   const { fit, ready: fitReady } = useBeautify(ref, {
     enabled: isFitted(beautify, xSizing),
-    // every text is hyphenated as English for now, matching the editor
     english: true,
     justify: layoutParams?.textAlign === TextAlign.Justify,
     fitKey: [layoutId, item.commonParams.text, letterSpacing, wordSpacing, exemplary].join('|')
