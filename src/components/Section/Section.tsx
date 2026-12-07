@@ -38,7 +38,8 @@ export const Section: FC<PropsWithChildren<Props>> = ({ section, data, zIndex, a
   const layoutValues: Record<string, any>[] = [
     section.minHeight,
     section.color,
-    section.media ?? {}
+    section.media ?? {},
+    section.zIndex ?? {}
   ];
 
   const SectionComponent = section.name ? customSections.getComponent(section.name) : undefined;
@@ -106,7 +107,7 @@ export const Section: FC<PropsWithChildren<Props>> = ({ section, data, zIndex, a
         className={`section-${section.id}`}
         id={section.name}
         ref={sectionRef}
-        style={{ zIndex }}
+        style={section.zIndex ? undefined : { zIndex }}
       >
         {media && sectionRef.current && (
           <div className={`section-background-overlay-${section.id}`}>
@@ -131,12 +132,13 @@ export const Section: FC<PropsWithChildren<Props>> = ({ section, data, zIndex, a
       </Tag>
       <JSXStyle id={id}>{`
       ${
-    getLayoutStyles(layouts, layoutValues, ([height, color, media]) => (`
+    getLayoutStyles(layouts, layoutValues, ([height, color, media, zIndex]) => (`
          .section-${section.id} {
             min-height: ${getSectionHeightFallback(height)};
             min-height: ${getSectionHeight(height)};
             position: relative;
-            background-color: ${CntrlColor.parse(color ?? DEFAULT_COLOR).fmt('rgba')};
+            background-color: ${CntrlColor.parse(color ?? DEFAULT_COLOR).fmt('rgba')};${zIndex === undefined ? '' : `
+            z-index: ${zIndex};`}
          }
          .section-background-overlay-${section.id} {
             height: 100%;
