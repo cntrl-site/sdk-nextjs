@@ -18,7 +18,6 @@ import { RichTextGeometryController } from '../../../ItemGeometry/RichTextGeomet
 import { RICH_TEXT_LAYOUT_PENDING_CLASS } from '../../../utils/RichTextConverter/RichTextConverter';
 import { getHeadingTag } from '../../../utils/getHeadingTag';
 import { detectLang } from '../../../utils/detectLang';
-import { isEnglishText } from '../../../utils/Beautify/englishRules';
 import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_READY_ATTRIBUTE, FIT_WRAP_CLASS } from '../../../utils/Beautify/fitParagraphs';
 import { parseSizing } from '../useSizing';
 import { useBeautify } from './useBeautify';
@@ -73,7 +72,8 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
   const beautify = layoutParams?.beautify;
   const { fit, ready: fitReady } = useBeautify(ref, {
     enabled: isFitted(beautify, xSizing),
-    english: isEnglishText(item.commonParams.text, lang),
+    // every text is hyphenated as English for now, matching the editor
+    english: true,
     justify: layoutParams?.textAlign === TextAlign.Justify,
     fitKey: [layoutId, item.commonParams.text, letterSpacing, wordSpacing, exemplary].join('|')
   });

@@ -2,11 +2,6 @@ import { TextModel } from './TextModel';
 
 export type DashStyle = 'closed-em' | 'spaced-en';
 
-export function isEnglishText(text: string, lang: string | undefined): boolean {
-  if (lang !== undefined) return lang === 'en';
-  return !/[^\t\n\r\u0020-\u024F\u2000-\u206F]/.test(text);
-}
-
 const URL_PATTERN = /(?:https?:\/\/|www\.)\S+|[\w.+-]+@[\w-]+\.[\w.]+/g;
 const LETTER = '\\p{L}';
 
