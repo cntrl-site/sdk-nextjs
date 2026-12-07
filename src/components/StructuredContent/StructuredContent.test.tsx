@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { Layout, Section, StructuredBlockType } from '@cntrl-site/sdk';
 import { CntrlContext } from '../../provider/CntrlContext';
 import { CntrlSdkContext } from '../../provider/CntrlSdkContext';
@@ -581,5 +581,61 @@ describe('StructuredContent', () => {
     const unordered = { ...header, layoutParams: { ...header.layoutParams, mobile: { ...header.layoutParams.mobile, order: ['image', 'subtitle', 'date'] } } };
     draw({ ...section(true), header: unordered } as unknown as Section);
     expect(css()).toMatch(/\.structured-header-element-title \{[^}]*order: 3;/);
+  });
+
+  it('rounds a gallery\'s images by the radius of each layout, a lightbox\'s buttons with them', () => {
+    const round = { ...gallery, id: 'round', layoutParams: { ...gallery.layoutParams, desktop: { ...gallery.layoutParams.desktop, radius: 0.01 } } };
+    const opening = { ...round, id: 'opening', layoutParams: { ...round.layoutParams, desktop: { ...round.layoutParams.desktop, lightbox: true } } };
+    draw({ ...section(false), structuredContent: [round, opening] } as Section);
+    expect(css()).toMatch(/\.structured-gallery-image-round \{\s*border-radius: 1vw;/);
+    expect(css()).toMatch(/\.structured-gallery-image-round \{\s*border-radius: 0vw;/);
+    expect(css()).toMatch(/\.structured-gallery-image-opening, \.structured-gallery-open-opening \{\s*border-radius: 1vw;/);
+  });
+
+  describe('scroll animation', () => {
+    const animated = block(StructuredBlockType.RichText, 'animated', paragraph('Comes in'), { ...textStyles, rangeStyles: [] }, { ...onGrid, animation: { fade: true, slide: true } });
+    const fading = block(StructuredBlockType.RichText, 'fading', paragraph('Fades in'), { ...textStyles, rangeStyles: [] }, { ...onGrid, animation: { fade: true, slide: false } });
+    const drawAnimated = () => draw({ ...section(false), structuredContent: [animated, fading, text] } as Section);
+    const item = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`.structured-block-item-${id}`)!;
+
+    afterEach(() => {
+      delete (window as any).IntersectionObserver;
+    });
+
+    it('starts an animated block hidden as its animation says, and leaves any other block as it is', () => {
+      drawAnimated();
+      const motionWelcome = /@media \(scripting: enabled\) and \(prefers-reduced-motion: no-preference\) \{\s*/;
+      expect(css()).toMatch(new RegExp(motionWelcome.source + /\.structured-block-item-animated \{\s*opacity: 0;\s*transform: translateY\(20px\);/.source));
+      expect(css()).toMatch(new RegExp(motionWelcome.source + /\.structured-block-item-fading \{\s*opacity: 0;\s*transform: none;/.source));
+      expect(css()).not.toMatch(/\.structured-block-item-text \{[^}]*opacity/);
+      expect(css()).not.toMatch(/\.structured-block-item-text\[data-block-animation/);
+      expect(css()).toMatch(/\.structured-block-item-animated\[data-block-animation="shown"\] \{\s*transition: opacity 1000ms ease, transform 700ms ease;/);
+    });
+
+    it('shows an animated block still where the browser cannot tell when it comes into view', () => {
+      const { container } = drawAnimated();
+      expect(item(container, 'animated').dataset.blockAnimation).toBe('still');
+      expect(item(container, 'text').dataset.blockAnimation).toBeUndefined();
+    });
+
+    it('plays a block coming up onto the screen, shows one coming down onto it still, and hides one gone below it to play again', () => {
+      let onCrossing: IntersectionObserverCallback = () => {};
+      (window as any).IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
+        onCrossing = callback;
+        return { observe: jest.fn(), unobserve: jest.fn(), disconnect: jest.fn() };
+      });
+      const { container } = drawAnimated();
+      const element = item(container, 'animated');
+      const cross = (isIntersecting: boolean, top: number) => act(() => {
+        onCrossing([{ target: element, isIntersecting, boundingClientRect: { top } } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+      });
+      expect(element.dataset.blockAnimation).toBeUndefined();
+      cross(true, 400);
+      expect(element.dataset.blockAnimation).toBe('shown');
+      cross(false, 2000);
+      expect(element.dataset.blockAnimation).toBeUndefined();
+      cross(true, -50);
+      expect(element.dataset.blockAnimation).toBe('still');
+    });
   });
 });
