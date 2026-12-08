@@ -6,7 +6,7 @@ import { CustomItemRegistry } from '../provider/CustomItemRegistry';
 import { CustomSectionRegistry } from '../provider/CustomSectionRegistry';
 import { Article } from './Article';
 
-jest.mock('styled-jsx/style', () => ({ __esModule: true, default: () => null }));
+jest.mock('styled-jsx/style', () => ({ __esModule: true, default: ({ children }: { children: string | string[] }) => <style>{children}</style> }));
 // jsdom measures nothing, so a section's height is never observed
 global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
@@ -15,10 +15,11 @@ const layouts: Layout[] = [
   { id: 'mobile', title: 'Mobile', startsWith: 0, exemplary: 375 }
 ];
 
-function section(id: string, type: Section['type']): Section {
+function section(id: string, type: Section['type'], zIndex?: Record<string, number>): Section {
   return {
     id,
     type,
+    ...(zIndex ? { zIndex } : {}),
     items: [],
     minHeight: Object.fromEntries(layouts.map(layout => [layout.id, { mode: SectionHeightMode.ControlUnits, units: 0.5 }])),
     color: {},
@@ -48,5 +49,19 @@ describe('Article', () => {
     expect(tagOf(container, 'post')).toBe('MAIN');
     expect(tagOf(container, 'more')).toBe('SECTION');
     expect(container.querySelectorAll('main')).toHaveLength(1);
+  });
+
+  it('stacks sections from the first one down when the API sends no z-indexes', () => {
+    const { container } = draw([section('a', 'default'), section('b', 'default')]);
+    expect((container.querySelector('.section-a') as HTMLElement).style.zIndex).toBe('2');
+    expect((container.querySelector('.section-b') as HTMLElement).style.zIndex).toBe('1');
+  });
+
+  it('stacks sections by the z-index the API sends for each layout', () => {
+    const { container } = draw([section('a', 'default', { desktop: 1, mobile: 2 }), section('b', 'default', { desktop: 2, mobile: 1 })]);
+    expect((container.querySelector('.section-a') as HTMLElement).style.zIndex).toBe('');
+    const css = [...document.querySelectorAll('style')].map(style => style.textContent).join('\n');
+    expect(css).toMatch(/@media \(min-width: 800px\) \{\s*\.section-a \{[^}]*z-index: 1;/);
+    expect(css).toMatch(/^\s*\.section-a \{[^}]*z-index: 2;/m);
   });
 });
