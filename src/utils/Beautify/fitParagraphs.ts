@@ -32,13 +32,20 @@ export function fitParagraphs(container: HTMLElement, options: FitOptions): Text
   for (const paragraph of Array.from(container.querySelectorAll<HTMLElement>(`[${FIT_BLOCK_ATTRIBUTE}]`))) {
     const paragraphStyle = getComputedStyle(paragraph);
     if (paragraphStyle.display === 'none') continue;
-    const width = Number.parseFloat(paragraphStyle.width);
+    const width = contentWidth(paragraphStyle);
     const { text, runs } = readRuns(paragraph, styles);
     const layout = layoutParagraph(text.replace(/\n$/, ''), runs, { ...options, width: Math.max(width - FIT_MARGIN, MIN_FIT_WIDTH) });
     if (layout.lines.length === 0) continue;
     fit[Number(paragraph.getAttribute(FIT_BLOCK_ATTRIBUTE))] = toSegments(text, runs, layout);
   }
   return fit;
+}
+
+function contentWidth(style: CSSStyleDeclaration): number {
+  const width = Number.parseFloat(style.width);
+  if (style.boxSizing !== 'border-box') return width;
+  const sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
+  return sides.reduce((rest, side) => rest - (Number.parseFloat(style[side]) || 0), width);
 }
 
 function readRuns(paragraph: HTMLElement, styles: Map<string, RunStyle>): { text: string; runs: StyledRun[] } {
