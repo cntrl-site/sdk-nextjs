@@ -11,7 +11,7 @@ const DEFAULT_FILL = [
   }
 ];
 
-export function useFileItem(item: ImageItem | VideoItem, sectionId: string) {
+export function useFileItem(item: ImageItem | VideoItem, sectionId: string, timelineElement?: HTMLElement | null) {
   const layoutId = useLayoutContext();
   const radius = useKeyframeValue(
     item,
@@ -48,7 +48,8 @@ export function useFileItem(item: ImageItem | VideoItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getOpacity({ opacity: value }, scroll).opacity : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   const strokeFill = useKeyframeValue(
@@ -74,7 +75,8 @@ export function useFileItem(item: ImageItem | VideoItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getBlur({ blur: value }, scroll).blur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   const fill = useKeyframeValue(

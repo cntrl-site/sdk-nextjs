@@ -2,7 +2,7 @@ import { KeyframeType, VimeoEmbedItem, YoutubeEmbedItem } from '@cntrl-site/sdk'
 import { useKeyframeValue } from '../../../common/useKeyframeValue';
 import { useLayoutContext } from '../../useLayoutContext';
 
-export const useEmbedVideoItem = (item: VimeoEmbedItem | YoutubeEmbedItem, sectionId: string) => {
+export const useEmbedVideoItem = (item: VimeoEmbedItem | YoutubeEmbedItem, sectionId: string, timelineElement?: HTMLElement | null) => {
   const layoutId = useLayoutContext();
   const radius = useKeyframeValue(
     item,
@@ -26,7 +26,8 @@ export const useEmbedVideoItem = (item: VimeoEmbedItem | YoutubeEmbedItem, secti
     },
     (animator, scroll, value) => value !== undefined ? animator.getBlur({ blur: value }, scroll).blur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   const opacity = useKeyframeValue(
@@ -39,7 +40,8 @@ export const useEmbedVideoItem = (item: VimeoEmbedItem | YoutubeEmbedItem, secti
     },
     (animator, scroll, value) => value !== undefined ? animator.getOpacity({ opacity: value }, scroll).opacity : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   return { radius, blur, opacity };
