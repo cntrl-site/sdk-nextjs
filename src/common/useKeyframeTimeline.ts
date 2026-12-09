@@ -7,6 +7,7 @@ import { useLayoutContext } from '../components/useLayoutContext';
 import { isScrollTimelineSupported } from '../utils/ScrollTimeline/isScrollTimelineSupported';
 import { getTimelineFrames } from '../utils/ScrollTimeline/getTimelineFrames';
 import { timelineTracks } from '../utils/ScrollTimeline/timelineTracks';
+import { animateOnPageScroll } from '../utils/ScrollTimeline/animateOnPageScroll';
 
 export function useKeyframeTimeline(
   element: HTMLElement | null | undefined,
@@ -60,14 +61,11 @@ export function useKeyframeTimeline(
       const frames = getTimelineFrames(points, articleRectObserver.getSectionTop(sectionId), articleRectObserver.width);
       if (!frames) return;
       animation?.cancel();
-      animation = element.animate(
+      animation = animateOnPageScroll(
+        element,
         frames.values.map(({ offset, value }) => ({ offset, ...track.css(value) })),
-        {
-          timeline: new ScrollTimeline({ source: document.documentElement, axis: 'block' }),
-          fill: 'both',
-          rangeStart: `${frames.rangeStart}px`,
-          rangeEnd: `${frames.rangeEnd}px`
-        }
+        `${frames.rangeStart}px`,
+        `${frames.rangeEnd}px`
       );
     };
     build();
