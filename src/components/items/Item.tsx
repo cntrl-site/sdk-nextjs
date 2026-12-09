@@ -1,5 +1,6 @@
 import React, {
   FC,
+  useCallback,
   useContext,
   useId,
   useMemo,
@@ -68,6 +69,11 @@ const noop = () => null;
 export const Item: FC<ItemWrapperProps> = ({ item, sectionId, articleHeight, isParentVisible = true, isInGroup = false, sectionHeight = 0 }) => {
   const itemWrapperRef = useRef<HTMLDivElement | null>(null);
   const itemInnerRef = useRef<HTMLDivElement | null>(null);
+  const [itemInner, setItemInner] = useState<HTMLDivElement | null>(null);
+  const setItemInnerRef = useCallback((el: HTMLDivElement | null) => {
+    itemInnerRef.current = el;
+    setItemInner(el);
+  }, []);
   const rectObserver = useContext(ArticleRectContext);
   const keyframesRepo = useContext(KeyframesContext);
   const reactId = useId();
@@ -82,7 +88,7 @@ export const Item: FC<ItemWrapperProps> = ({ item, sectionId, articleHeight, isP
   );
   const [wrapperHeight, setWrapperHeight] = useState<undefined | number>(undefined);
   const [itemHeight, setItemHeight] = useState<undefined | number>(undefined);
-  const itemScale = useItemScale(item, sectionId);
+  const itemScale = useItemScale(item, sectionId, itemInner);
   const interactionCtrl = useItemInteractionCtrl(item.id);
   const triggers = useItemTriggers(interactionCtrl);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -186,7 +192,7 @@ export const Item: FC<ItemWrapperProps> = ({ item, sectionId, articleHeight, isP
         <RichTextWrapper isRichText={isRichText}>
           <div
             className={`item-${item.id}-inner`}
-            ref={itemInnerRef}
+            ref={setItemInnerRef}
             style={{
               top: `${position.y}px`,
               left: `${position.x}px`,

@@ -27,7 +27,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
   const id = `${reactId}-richtext-${item.id}`;
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
   const { layouts } = useCntrlContext();
-  const itemAngle = useItemAngle(item, sectionId);
+  const itemAngle = useItemAngle(item, sectionId, ref);
   const {
     blur: itemBlur,
     wordSpacing: itemWordSpacing,
@@ -39,7 +39,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
     columns,
     columnGutter,
     hyphens
-  } = useRichTextItemValues(item, sectionId);
+  } = useRichTextItemValues(item, sectionId, ref);
   const columnsEnabled = (columns ?? 1) > 1;
   const layoutValues: Record<string, any>[] = [item.area, item.layoutParams];
   const exemplary = useExemplary();

@@ -16,7 +16,6 @@ import { pendingElementProps, useComponentElement } from '../../../common/useCom
 export const ComponentItem: FC<ItemProps<TComponentItem>> = ({ item, sectionId, onResize, interactionCtrl }) => {
   const sdk = useCntrlContext();
   const { layouts } = sdk;
-  const itemAngle = useItemAngle(item, sectionId);
   const layout = useLayoutContext();
   const fallbackLayout = layouts[0]?.id;
   const effectiveLayout = layout ?? fallbackLayout;
@@ -24,7 +23,8 @@ export const ComponentItem: FC<ItemProps<TComponentItem>> = ({ item, sectionId, 
   const { Element, isPending, isFailed } = useComponentElement(item.commonParams.componentId);
   const keepsServerMarkup = isPending || isFailed;
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
-  const { opacity: itemOpacity, blur: itemBlur } = useComponentItem(item, sectionId);
+  const itemAngle = useItemAngle(item, sectionId, ref);
+  const { opacity: itemOpacity, blur: itemBlur } = useComponentItem(item, sectionId, keepsServerMarkup ? null : ref);
   useRegisterResize(ref, onResize);
   useItemGeometry(item.id, ref);
   const stateParams = interactionCtrl?.getState<number>(['opacity', 'angle', 'blur']);

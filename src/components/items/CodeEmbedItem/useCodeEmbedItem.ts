@@ -2,7 +2,7 @@ import { CodeEmbedItem, AreaAnchor, KeyframeType } from '@cntrl-site/sdk';
 import { useLayoutContext } from '../../useLayoutContext';
 import { useKeyframeValue } from '../../../common/useKeyframeValue';
 
-export function useCodeEmbedItem(item: CodeEmbedItem, sectionId: string) {
+export function useCodeEmbedItem(item: CodeEmbedItem, sectionId: string, timelineElement?: HTMLElement | null) {
   const layoutId = useLayoutContext();
 
   const blur = useKeyframeValue(
@@ -15,7 +15,8 @@ export function useCodeEmbedItem(item: CodeEmbedItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getBlur({ blur: value }, scroll).blur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   const opacity = useKeyframeValue(
@@ -28,7 +29,8 @@ export function useCodeEmbedItem(item: CodeEmbedItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getOpacity({ opacity: value }, scroll).opacity : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   const anchor = layoutId && 'areaAnchor' in item.layoutParams[layoutId] ? item.layoutParams[layoutId].areaAnchor : AreaAnchor.TopLeft;

@@ -2,7 +2,7 @@ import { CompoundItem, KeyframeType } from '@cntrl-site/sdk';
 import { useLayoutContext } from '../../useLayoutContext';
 import { useKeyframeValue } from '../../../common/useKeyframeValue';
 
-export function useCompoundItem(item: CompoundItem, sectionId: string) {
+export function useCompoundItem(item: CompoundItem, sectionId: string, timelineElement?: HTMLElement | null) {
   const layoutId = useLayoutContext();
   const opacity = useKeyframeValue(
     item,
@@ -14,7 +14,8 @@ export function useCompoundItem(item: CompoundItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getOpacity({ opacity: value }, scroll).opacity : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   return { opacity };

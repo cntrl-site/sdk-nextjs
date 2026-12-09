@@ -11,7 +11,7 @@ const defaultFill = [
   }
 ];
 
-export function useRectangleItem(item: RectangleItem, sectionId: string) {
+export function useRectangleItem(item: RectangleItem, sectionId: string, timelineElement?: HTMLElement | null) {
   const layoutId = useLayoutContext();
   const radius = useKeyframeValue(
     item,
@@ -71,7 +71,8 @@ export function useRectangleItem(item: RectangleItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getBlur({ blur: value }, scroll).blur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
   const backdropBlur = useKeyframeValue(
     item,
@@ -83,7 +84,8 @@ export function useRectangleItem(item: RectangleItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getBackdropBlur({ backdropBlur: value }, scroll).backdropBlur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
   return { fill, strokeWidth, radius, strokeFill, blur, backdropBlur };
 }

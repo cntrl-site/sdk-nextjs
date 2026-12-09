@@ -17,11 +17,11 @@ export const GroupItem: FC<ItemProps<TGroupItem>> = ({ item, sectionId, onResize
   const id = `${reactId}-group-${item.id}`;
   const { items } = item;
   const itemIds = items ? items.map(item => item.id) : [];
-  const itemAngle = useItemAngle(item, sectionId);
-  const { layouts } = useCntrlContext();
-  const { opacity: itemOpacity, blur: itemBlur } = useGroupItem(item, sectionId);
-  const layoutValues: Record<string, any>[] = [item.area, item.layoutParams];
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
+  const itemAngle = useItemAngle(item, sectionId, ref);
+  const { layouts } = useCntrlContext();
+  const { opacity: itemOpacity, blur: itemBlur } = useGroupItem(item, sectionId, ref);
+  const layoutValues: Record<string, any>[] = [item.area, item.layoutParams];
   useRegisterResize(ref, onResize);
   useItemGeometry(item.id, ref);
   const itemGeometryService = useContext(ItemGeometryContext);

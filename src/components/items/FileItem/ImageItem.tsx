@@ -21,6 +21,7 @@ export const ImageItem: FC<ItemProps<TImageItem>> = ({ item, sectionId, onResize
   const id = `${reactId}-image-${item.id}`;
   const { layouts } = useCntrlContext();
   const layoutId = useLayoutContext();
+  const [wrapperRef, setWrapperRef] = useState<HTMLDivElement | null>(null);
   const {
     radius: itemRadius,
     strokeWidth: itemStrokeWidth,
@@ -28,9 +29,8 @@ export const ImageItem: FC<ItemProps<TImageItem>> = ({ item, sectionId, onResize
     strokeFill: itemStrokeFill,
     blur: itemBlur,
     fill: itemFill
-  } = useFileItem(item, sectionId);
-  const itemAngle = useItemAngle(item, sectionId);
-  const [wrapperRef, setWrapperRef] = useState<HTMLDivElement | null>(null);
+  } = useFileItem(item, sectionId, wrapperRef);
+  const itemAngle = useItemAngle(item, sectionId, wrapperRef);
   useRegisterResize(wrapperRef, onResize);
   useItemGeometry(item.id, wrapperRef);
   const { url, hasGLEffect, altText } = item.commonParams;

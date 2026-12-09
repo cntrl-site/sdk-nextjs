@@ -19,18 +19,18 @@ export const VimeoEmbedItem: FC<ItemProps<TVimeoEmbedItem>> = ({ item, sectionId
   const reactId = useId();
   const id = `${reactId}-vimeo-${item.id}`;
   const { layouts } = useCntrlContext();
+  const [ref, setRef] = useState<HTMLDivElement | null>(null);
   const {
     radius: itemRadius,
     blur: itemBlur,
     opacity: itemOpacity
-  } = useEmbedVideoItem(item, sectionId);
+  } = useEmbedVideoItem(item, sectionId, ref);
   const layoutId = useLayoutContext();
   const [iframeRef, setIframeRef] = useState<HTMLIFrameElement | null>(null);
   const vimeoPlayer = useMemo(() => iframeRef ? new Player(iframeRef) : undefined, [iframeRef]);
-  const itemAngle = useItemAngle(item, sectionId);
+  const itemAngle = useItemAngle(item, sectionId, ref);
   const { url } = item.commonParams;
   const layoutParams = layoutId ? item.layoutParams[layoutId] : null;
-  const [ref, setRef] = useState<HTMLDivElement | null>(null);
   const [imgRef, setImgRef] = useState<HTMLImageElement | null>(null);
   const [isCoverVisible, setIsCoverVisible] = useState(item.commonParams.coverUrl !== null);
   const layoutValues: Record<string, any>[] = [item.area, item.layoutParams];

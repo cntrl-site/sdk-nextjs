@@ -28,10 +28,10 @@ export const CodeEmbedItem: FC<ItemProps<TCodeEmbedItem>> = ({ item, sectionId, 
   const fontGoogleTags = fonts?.google;
   const fontAdobeTags = fonts?.adobe;
   const fontCustomTags = new FontFaceGenerator(fonts?.custom ?? []).generate();
-  const { anchor, blur: itemBlur, opacity: itemOpacity } = useCodeEmbedItem(item, sectionId);
-  const itemAngle = useItemAngle(item, sectionId);
-  const html = decodeBase64(item.commonParams.html);
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
+  const { anchor, blur: itemBlur, opacity: itemOpacity } = useCodeEmbedItem(item, sectionId, ref);
+  const itemAngle = useItemAngle(item, sectionId, ref);
+  const html = decodeBase64(item.commonParams.html);
   useRegisterResize(ref, onResize);
   useItemGeometry(item.id, ref);
   const pos = stylesMap[anchor];

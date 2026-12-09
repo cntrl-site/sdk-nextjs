@@ -82,12 +82,12 @@ export class ArticleRectObserver extends EventEmitter<EventMap> {
     const parentBoundary = this.parent.getBoundingClientRect();
     this.articleWidth = parentBoundary.width;
     this.setScroll(window.scrollY / this.articleWidth);
-    this.emit('resize', parentBoundary);
     for (const sectionId of this.registry.keys()) {
       const el = this.registry.get(sectionId);
       if (!el) continue;
       const rect = el.getBoundingClientRect();
       this.sectionsScrollMap.set(sectionId, rect.top - parentBoundary.top);
     }
+    this.emit('resize', parentBoundary);
   };
 }
