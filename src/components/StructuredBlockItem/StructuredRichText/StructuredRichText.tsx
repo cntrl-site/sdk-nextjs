@@ -1,4 +1,4 @@
-import { BeautifyMode, DateStructuredBlock, getLayoutStyles, QuoteStructuredBlock, RichTextStructuredBlock, StructuredBlockType, TextAlign } from '@cntrl-site/sdk';
+import { DateStructuredBlock, getLayoutStyles, QuoteStructuredBlock, RichTextStructuredBlock, StructuredBlockType, TextAlign } from '@cntrl-site/sdk';
 import { FC, useId, useMemo, useState } from 'react';
 import JSXStyle from 'styled-jsx/style';
 import { useCntrlContext } from '../../../provider/useCntrlContext';
@@ -10,6 +10,7 @@ import { StructuredBlockItemProps } from '../StructuredBlockItem';
 import { boxRule, textColumnsRule, textStylesRule } from '../textStylesRule';
 import { useCurrentLayout } from '../../../common/useCurrentLayout';
 import { useBeautify } from '../../items/RichTextItem/useBeautify';
+import { hasHyphenation, hasTypography } from '../../../utils/Beautify/cleanupSettings';
 import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_READY_ATTRIBUTE, FIT_WRAP_CLASS } from '../../../utils/Beautify/fitParagraphs';
 
 type TextBlock = RichTextStructuredBlock | QuoteStructuredBlock | DateStructuredBlock;
@@ -31,6 +32,7 @@ export const StructuredRichText: FC<StructuredBlockItemProps<TextBlock>> = ({ bl
   const { fit, ready: fitReady } = useBeautify(ref, {
     enabled: isFittable && hasTypography(current?.beautify),
     english: true,
+    hyphenate: hasHyphenation(current),
     justify: current?.textAlign === TextAlign.Justify,
     fitKey: [layoutId, block.commonParams.text].join('|')
   });
@@ -80,12 +82,15 @@ export const StructuredRichText: FC<StructuredBlockItemProps<TextBlock>> = ({ bl
           ${textStylesRule(`.structured-text-${block.id}`, layoutParams)}
           ${isText ? textColumnsRule(`.structured-text-${block.id}`, layoutParams) : ''}
           ${isQuote ? boxRule(`.structured-quote-box-${block.id}`, layoutParams) : ''}
+          ${hasHyphenation(layoutParams) ? `
+            .structured-text-${block.id} {
+              hyphens: auto;
+              -webkit-hyphens: auto;
+            }
+          ` : ''}
         `))}`}
       </JSXStyle>
     </>
   );
 };
 
-function hasTypography(beautify: BeautifyMode | undefined): boolean {
-  return beautify === BeautifyMode.All || beautify === BeautifyMode.Typography;
-}

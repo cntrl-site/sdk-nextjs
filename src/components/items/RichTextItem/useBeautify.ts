@@ -8,6 +8,8 @@ import { loadEnglishHyphenator } from '../../../utils/Beautify/englishHyphenator
 interface Options {
   enabled: boolean;
   english: boolean;
+  /** Whether the lines are fitted with words hyphenated at their ends. */
+  hyphenate: boolean;
   justify: boolean;
   fitKey: string;
 }
@@ -20,15 +22,15 @@ interface Beautify {
 const NO_FIT: TextFit = {};
 const READY_TIMEOUT = 3000;
 
-export function useBeautify(container: HTMLElement | null, { enabled, english, justify, fitKey }: Options): Beautify {
+export function useBeautify(container: HTMLElement | null, { enabled, english, hyphenate: hyphenates, justify, fitKey }: Options): Beautify {
   const [fit, setFit] = useState<TextFit>(NO_FIT);
   const [ready, setReady] = useState(false);
   const [hyphenate, setHyphenate] = useState<Hyphenate>();
   const [hyphenationFailed, setHyphenationFailed] = useState(false);
-  const hyphenationSettled = !english || hyphenate !== undefined || hyphenationFailed;
+  const hyphenationSettled = !english || !hyphenates || hyphenate !== undefined || hyphenationFailed;
 
   useEffect(() => {
-    if (!enabled || !english || hyphenate) return;
+    if (!enabled || !english || !hyphenates || hyphenate) return;
     let active = true;
     loadEnglishHyphenator().then((loaded) => {
       if (active) setHyphenate(() => loaded);
@@ -39,7 +41,7 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
     return () => {
       active = false;
     };
-  }, [enabled, english, hyphenate]);
+  }, [enabled, english, hyphenates, hyphenate]);
 
   useEffect(() => {
     if (!enabled || ready) return;
@@ -59,7 +61,7 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
       if (!active) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const next = fitParagraphs(container, { english, justify, hyphenate });
+        const next = fitParagraphs(container, { english, justify, hyphenate: hyphenates ? hyphenate : undefined });
         setFit(current => isEqual(current, next) ? current : next);
         if (fontsReady && hyphenationSettled) setReady(true);
       });
@@ -82,7 +84,7 @@ export function useBeautify(container: HTMLElement | null, { enabled, english, j
       observer.disconnect();
       document.fonts?.removeEventListener('loadingdone', onFontsLoaded);
     };
-  }, [enabled, container, english, justify, hyphenate, hyphenationSettled, fitKey]);
+  }, [enabled, container, english, justify, hyphenates, hyphenate, hyphenationSettled, fitKey]);
 
   return { fit: enabled ? fit : undefined, ready };
 }
