@@ -1,6 +1,6 @@
 {
   "name": "@cntrl-site/sdk-nextjs",
-  "version": "1.11.37",
+  "version": "1.11.39",
   "description": "SDK for Next.js",
   "author": "arsen@momdesign.nyc",
   "license": "MIT",
@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@cntrl-site/color": "^1.0.0",
-    "@cntrl-site/components": "^1.0.126",
+    "@cntrl-site/components": "^1.0.128",
     "@cntrl-site/effects": "^1.4.2",
     "@cntrl-site/sdk": "^1.29.22",
     "@types/vimeo__player": "^2.18.0",
