@@ -102,7 +102,6 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
           ...(columnsEnabled ? { columnCount: columns, columnFill: 'balance' as const } : {}),
           ...(columnsEnabled && columnGutter !== undefined ? { columnGap: `${Math.round(columnGutter * exemplary)}px` } : {}),
           ...(hyphens !== undefined ? { hyphens, WebkitHyphens: hyphens } : {}),
-          // lines left to the browser hyphenate as it does, where the text's hyphenation is on
           ...(hyphenated ? { hyphens: Hyphens.Auto, WebkitHyphens: Hyphens.Auto } : {}),
           ...(fit ? { hyphens: 'manual' as const, WebkitHyphens: 'manual' as const } : {}),
           willChange: blur !== 0 && blur !== undefined ? 'transform' : 'unset',

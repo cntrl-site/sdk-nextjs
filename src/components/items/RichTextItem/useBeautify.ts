@@ -8,7 +8,6 @@ import { loadEnglishHyphenator } from '../../../utils/Beautify/englishHyphenator
 interface Options {
   enabled: boolean;
   english: boolean;
-  /** Whether the lines are fitted with words hyphenated at their ends. */
   hyphenate: boolean;
   justify: boolean;
   fitKey: string;
