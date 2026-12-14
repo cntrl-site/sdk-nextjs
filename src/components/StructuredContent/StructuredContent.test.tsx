@@ -243,6 +243,25 @@ describe('StructuredContent', () => {
     expect(css()).toMatch(/\.structured-text-text \.rt-hyphen::after \{\s*content: "-\\200B";/);
   });
 
+  it('hyphenates a text where its clean up says so, as a text whose typography fitted its lines before always did', () => {
+    const cleaned = <B extends { layoutParams: { desktop: object; mobile: object } }>(served: B, desktop: object) => ({
+      ...served,
+      layoutParams: { ...served.layoutParams, desktop: { ...served.layoutParams.desktop, ...desktop } }
+    });
+    draw({
+      ...section(false),
+      structuredContent: [
+        cleaned(text, { hyphens: 'none', hyphenate: true }),
+        cleaned(date, { beautify: 'typography' }),
+        cleaned(quote, { beautify: 'all', hyphenate: false })
+      ]
+    } as unknown as Section);
+    const hyphenated = (id: string) => new RegExp(`\\.structured-text-${id} \\{\\s*hyphens: auto;\\s*-webkit-hyphens: auto;`);
+    expect(css()).toMatch(hyphenated('text'));
+    expect(css()).toMatch(hyphenated('date'));
+    expect(css()).not.toMatch(hyphenated('quote'));
+  });
+
   it('draws a gallery\'s images side by side, its caption under them', () => {
     const { container } = draw(section(false));
     const images = [...container.querySelectorAll<HTMLImageElement>('.structured-gallery-image-gallery')];
