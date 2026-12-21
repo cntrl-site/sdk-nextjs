@@ -9,9 +9,13 @@ interface Props {
   slug?: string;
   siteUrl?: string;
   fontsVault: FontVault[];
+  bodyColor?: string;
 }
 
-export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault }) => {
+// the value lands in a raw <style>, so anything but a hex color is dropped
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault, bodyColor }) => {
   const canonicalUrl = buildCanonicalUrl(siteUrl ?? project.primaryDomain, slug);
   const googleFonts: ReturnType<typeof domToReact> = HTMLReactParser(project.fonts.google);
   const adobeFonts: ReturnType<typeof domToReact> = HTMLReactParser(project.fonts.adobe);
@@ -54,6 +58,12 @@ export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault 
           __html: ffGenerator.generate()
         }}
       />
+      {bodyColor && HEX_COLOR.test(bodyColor) && (
+        <style
+          key="cntrl-body-color"
+          dangerouslySetInnerHTML={{ __html: `body { background-color: ${bodyColor}; }` }}
+        />
+      )}
       {htmlHead}
 
     </Head>
