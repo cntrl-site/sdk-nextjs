@@ -2,6 +2,7 @@ import React, { FC } from 'react';
 import HTMLReactParser, { domToReact } from 'html-react-parser';
 import Head from 'next/head';
 import { FontFaceGenerator, Meta, Project, FontVault } from '@cntrl-site/sdk';
+import { CntrlColor } from '@cntrl-site/color';
 
 interface Props {
   project: Project;
@@ -12,11 +13,9 @@ interface Props {
   bodyColor?: string;
 }
 
-// the value lands in a raw <style>, so anything but a hex color is dropped
-const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
 export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault, bodyColor }) => {
   const canonicalUrl = buildCanonicalUrl(siteUrl ?? project.primaryDomain, slug);
+  const bodyColorCss = bodyColor ? getBodyColorCss(bodyColor) : undefined;
   const googleFonts: ReturnType<typeof domToReact> = HTMLReactParser(project.fonts.google);
   const adobeFonts: ReturnType<typeof domToReact> = HTMLReactParser(project.fonts.adobe);
   const parsedFonts = {
@@ -58,11 +57,8 @@ export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault,
           __html: ffGenerator.generate()
         }}
       />
-      {bodyColor && HEX_COLOR.test(bodyColor) && (
-        <style
-          key="cntrl-body-color"
-          dangerouslySetInnerHTML={{ __html: `body { background-color: ${bodyColor}; }` }}
-        />
+      {bodyColorCss && (
+        <style key="cntrl-body-color" dangerouslySetInnerHTML={{ __html: bodyColorCss }} />
       )}
       {htmlHead}
 
@@ -101,4 +97,15 @@ function stripSlashes(value: string): string {
   while (start < end && value[start] === '/') start += 1;
   while (end > start && value[end - 1] === '/') end -= 1;
   return value.slice(start, end);
+}
+
+// the value lands in a raw <style>, so only a color CntrlColor parses and re-formats gets there
+function getBodyColorCss(value: string): string | undefined {
+  try {
+    const color = CntrlColor.parse(value);
+    return `body { background-color: ${color.fmt('oklch')}; }
+@supports not (color: oklch(42% 0.3 90 / 1)) { body { background-color: ${color.fmt('rgba')}; } }`;
+  } catch {
+    return undefined;
+  }
 }
