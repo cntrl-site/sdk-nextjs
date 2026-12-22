@@ -2,6 +2,7 @@ import React, { FC } from 'react';
 import HTMLReactParser, { domToReact } from 'html-react-parser';
 import Head from 'next/head';
 import { FontFaceGenerator, Meta, Project, FontVault } from '@cntrl-site/sdk';
+import { CntrlColor } from '@cntrl-site/color';
 
 interface Props {
   project: Project;
@@ -9,10 +10,12 @@ interface Props {
   slug?: string;
   siteUrl?: string;
   fontsVault: FontVault[];
+  bodyColor?: string;
 }
 
-export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault }) => {
+export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault, bodyColor }) => {
   const canonicalUrl = buildCanonicalUrl(siteUrl ?? project.primaryDomain, slug);
+  const bodyColorCss = bodyColor ? getBodyColorCss(bodyColor) : undefined;
   const googleFonts: ReturnType<typeof domToReact> = HTMLReactParser(project.fonts.google);
   const adobeFonts: ReturnType<typeof domToReact> = HTMLReactParser(project.fonts.adobe);
   const parsedFonts = {
@@ -54,6 +57,9 @@ export const CNTRLHead: FC<Props> = ({ meta, project, slug, siteUrl, fontsVault 
           __html: ffGenerator.generate()
         }}
       />
+      {bodyColorCss && (
+        <style key="cntrl-body-color" dangerouslySetInnerHTML={{ __html: bodyColorCss }} />
+      )}
       {htmlHead}
 
     </Head>
@@ -91,4 +97,15 @@ function stripSlashes(value: string): string {
   while (start < end && value[start] === '/') start += 1;
   while (end > start && value[end - 1] === '/') end -= 1;
   return value.slice(start, end);
+}
+
+// the value lands in a raw <style>, so only a color CntrlColor parses and re-formats gets there
+function getBodyColorCss(value: string): string | undefined {
+  try {
+    const color = CntrlColor.parse(value);
+    return `body { background-color: ${color.fmt('oklch')}; }
+@supports not (color: oklch(42% 0.3 90 / 1)) { body { background-color: ${color.fmt('rgba')}; } }`;
+  } catch {
+    return undefined;
+  }
 }
