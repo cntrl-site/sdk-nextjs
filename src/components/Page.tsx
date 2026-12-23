@@ -31,10 +31,10 @@ export const Page: FC<PageProps> = ({ article, project, meta, keyframes, navigat
   const beforeBodyClose = HTMLReactParser(project.html.beforeBodyClose);
   const keyframesRepo = useMemo(() => new Keyframes(keyframes), [keyframes]);
   const itemGeometryService = useMemo(() => new ItemGeometryService(), []);
-  const currentSlug = project.pages.find(p => p.articleId === article.id)?.slug;
+  const currentPage = project.pages.find(p => p.articleId === article.id);
   return (
     <>
-      <CNTRLHead project={project} meta={meta} slug={currentSlug} siteUrl={siteUrl} fontsVault={fontsVault} />
+      <CNTRLHead project={project} meta={meta} slug={currentPage?.slug} bodyColor={currentPage?.bodyColor} siteUrl={siteUrl} fontsVault={fontsVault} />
       {afterBodyOpen}
       <ItemGeometryContext.Provider value={itemGeometryService}>
         <KeyframesContext.Provider value={keyframesRepo}>

@@ -22,19 +22,19 @@ export const VideoItem: FC<ItemProps<TVideoItem>> = ({ item, sectionId, onResize
   const id = `${reactId}-video-${item.id}`;
   const { layouts } = useCntrlContext();
   const layoutId = useLayoutContext();
+  const [ref, setRef] = useState<HTMLDivElement | null>(null);
   const {
     radius: itemRadius,
     strokeWidth: itemStrokeWidth,
     strokeFill: itemStrokeFill,
     opacity: itemOpacity,
     blur: itemBlur
-  } = useFileItem(item, sectionId);
+  } = useFileItem(item, sectionId, ref);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const isScrollPausedRef = useRef(false);
   const [userPaused, setUserPaused] = useState(false);
   const [isVideoInteracted, setIsVideoInteracted] = useState(false);
-  const itemAngle = useItemAngle(item, sectionId);
-  const [ref, setRef] = useState<HTMLDivElement | null>(null);
+  const itemAngle = useItemAngle(item, sectionId, ref);
   const [videoRef, setVideoRef] = useState<HTMLVideoElement | null>(null);
   const fxCanvas = useRef<HTMLCanvasElement | null>(null);
   const { url, hasGLEffect } = item.commonParams;

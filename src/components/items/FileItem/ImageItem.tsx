@@ -1,6 +1,6 @@
-import { FC, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { FC, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import JSXStyle from 'styled-jsx/style';
-import { FillLayer, getLayoutStyles, ImageItem as TImageItem } from '@cntrl-site/sdk';
+import { FillLayer, getLayoutStyles, ImageItem as TImageItem, KeyframeType } from '@cntrl-site/sdk';
 import { ItemProps } from '../Item';
 import { LinkWrapper } from '../LinkWrapper';
 import { useFileItem } from './useFileItem';
@@ -15,12 +15,15 @@ import { useItemFXData } from '../../../common/useItemFXData';
 import { getFill } from '../../../utils/getFill';
 import { useItemGeometry } from '../../../ItemGeometry/useItemGeometry';
 import { getSvgFill, isSvgUrl } from '../../../utils/getSvgFill/getSvgFill';
+import { KeyframesContext } from '../../../provider/KeyframesContext';
 
 export const ImageItem: FC<ItemProps<TImageItem>> = ({ item, sectionId, onResize, interactionCtrl, onVisibilityChange }) => {
   const reactId = useId();
   const id = `${reactId}-image-${item.id}`;
   const { layouts } = useCntrlContext();
   const layoutId = useLayoutContext();
+  const keyframesRepo = useContext(KeyframesContext);
+  const [wrapperRef, setWrapperRef] = useState<HTMLDivElement | null>(null);
   const {
     radius: itemRadius,
     strokeWidth: itemStrokeWidth,
@@ -28,9 +31,8 @@ export const ImageItem: FC<ItemProps<TImageItem>> = ({ item, sectionId, onResize
     strokeFill: itemStrokeFill,
     blur: itemBlur,
     fill: itemFill
-  } = useFileItem(item, sectionId);
-  const itemAngle = useItemAngle(item, sectionId);
-  const [wrapperRef, setWrapperRef] = useState<HTMLDivElement | null>(null);
+  } = useFileItem(item, sectionId, wrapperRef);
+  const itemAngle = useItemAngle(item, sectionId, wrapperRef);
   useRegisterResize(wrapperRef, onResize);
   useItemGeometry(item.id, wrapperRef);
   const { url, hasGLEffect, altText } = item.commonParams;
@@ -74,6 +76,7 @@ export const ImageItem: FC<ItemProps<TImageItem>> = ({ item, sectionId, onResize
   const hasSvgFill = isSvgUrl(url) && (
     Object.values(item.layoutParams).some(params => params.fill && params.fill.length > 0)
     || Object.values(item.state).some(params => params.fill !== undefined)
+    || keyframesRepo.getItemKeyframes(item.id).some(kf => kf.type === KeyframeType.Fill)
   );
   const svgFill = fill ? getSvgFill(fill, url) : undefined;
 

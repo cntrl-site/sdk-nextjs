@@ -21,13 +21,14 @@ import { detectLang } from '../../../utils/detectLang';
 import { FIT_BLOCK_ATTRIBUTE, FIT_HYPHEN_CLASS, FIT_READY_ATTRIBUTE, FIT_WRAP_CLASS } from '../../../utils/Beautify/fitParagraphs';
 import { parseSizing } from '../useSizing';
 import { useBeautify } from './useBeautify';
+import { hasHyphenation, hasTypography } from '../../../utils/Beautify/cleanupSettings';
 
 export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, onResize, interactionCtrl, onVisibilityChange }) => {
   const reactId = useId();
   const id = `${reactId}-richtext-${item.id}`;
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
   const { layouts } = useCntrlContext();
-  const itemAngle = useItemAngle(item, sectionId);
+  const itemAngle = useItemAngle(item, sectionId, ref);
   const {
     blur: itemBlur,
     wordSpacing: itemWordSpacing,
@@ -39,7 +40,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
     columns,
     columnGutter,
     hyphens
-  } = useRichTextItemValues(item, sectionId);
+  } = useRichTextItemValues(item, sectionId, ref);
   const columnsEnabled = (columns ?? 1) > 1;
   const layoutValues: Record<string, any>[] = [item.area, item.layoutParams];
   const exemplary = useExemplary();
@@ -70,9 +71,11 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
   const lang = useMemo(() => detectLang(item.commonParams.text), [item.commonParams.text]);
   const layoutParams = layoutId ? item.layoutParams[layoutId] : undefined;
   const beautify = layoutParams?.beautify;
+  const hyphenated = hasHyphenation(layoutParams);
   const { fit, ready: fitReady } = useBeautify(ref, {
     enabled: isFitted(beautify, xSizing),
     english: true,
+    hyphenate: hyphenated,
     justify: layoutParams?.textAlign === TextAlign.Justify,
     fitKey: [layoutId, item.commonParams.text, letterSpacing, wordSpacing, exemplary].join('|')
   });
@@ -99,6 +102,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
           ...(columnsEnabled ? { columnCount: columns, columnFill: 'balance' as const } : {}),
           ...(columnsEnabled && columnGutter !== undefined ? { columnGap: `${Math.round(columnGutter * exemplary)}px` } : {}),
           ...(hyphens !== undefined ? { hyphens, WebkitHyphens: hyphens } : {}),
+          ...(hyphenated ? { hyphens: Hyphens.Auto, WebkitHyphens: Hyphens.Auto } : {}),
           ...(fit ? { hyphens: 'manual' as const, WebkitHyphens: 'manual' as const } : {}),
           willChange: blur !== 0 && blur !== undefined ? 'transform' : 'unset',
           transition
@@ -123,7 +127,7 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
           const color = CntrlColor.parse(layoutParams.color);
           const columns = layoutParams.columns ?? 1;
           const columnsEnabled = columns > 1;
-          const hyphens = layoutParams.hyphens ?? Hyphens.None;
+          const hyphens = hasHyphenation(layoutParams) ? Hyphens.Auto : layoutParams.hyphens ?? Hyphens.None;
           return (`
             ${isFitted(layoutParams.beautify, layoutParams.sizing) ? `
               .rich-text-wrapper-${item.id}:not([${FIT_READY_ATTRIBUTE}]) {
@@ -171,5 +175,5 @@ export const RichTextItem: FC<ItemProps<TRichTextItem>> = ({ item, sectionId, on
 };
 
 function isFitted(beautify: BeautifyMode | undefined, sizing: string | undefined): boolean {
-  return (beautify === BeautifyMode.All || beautify === BeautifyMode.Typography) && parseSizing(sizing).x !== 'auto';
+  return hasTypography(beautify) && parseSizing(sizing).x !== 'auto';
 }

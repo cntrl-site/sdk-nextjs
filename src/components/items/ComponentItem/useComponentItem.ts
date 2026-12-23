@@ -2,7 +2,7 @@ import { ComponentItem, KeyframeType } from '@cntrl-site/sdk';
 import { useKeyframeValue } from '../../../common/useKeyframeValue';
 import { useLayoutContext } from '../../useLayoutContext';
 
-export function useComponentItem(item: ComponentItem, sectionId: string) {
+export function useComponentItem(item: ComponentItem, sectionId: string, timelineElement?: HTMLElement | null) {
   const layoutId = useLayoutContext();
   const opacity = useKeyframeValue(
     item,
@@ -14,7 +14,8 @@ export function useComponentItem(item: ComponentItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getOpacity({ opacity: value }, scroll).opacity : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
   const blur = useKeyframeValue(
     item,
@@ -26,7 +27,8 @@ export function useComponentItem(item: ComponentItem, sectionId: string) {
     },
     (animator, scroll, value) => value !== undefined ? animator.getBlur({ blur: value }, scroll).blur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
   return {
     opacity,
