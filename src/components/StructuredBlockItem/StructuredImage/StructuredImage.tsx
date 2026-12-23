@@ -7,6 +7,7 @@ import { ImageLightbox } from '../../ImageLightbox/ImageLightbox';
 import { useLayoutContext } from '../../useLayoutContext';
 import { StructuredBlockItemProps } from '../StructuredBlockItem';
 import { BlockCaption } from '../BlockCaption/BlockCaption';
+import { vw } from '../vw';
 
 const GALLERY_GAP_PX = 8;
 const HOVER_ZOOM = 1.03;
@@ -141,6 +142,9 @@ export const StructuredImage: FC<StructuredBlockItemProps<ImageStructuredBlock>>
           }
           .structured-gallery-row-${block.id} {
             opacity: ${layoutParams.opacity};
+          }
+          .structured-gallery-image-${block.id}${hasLightbox ? `, .structured-gallery-open-${block.id}` : ''} {
+            border-radius: ${vw(layoutParams.radius)};
           }
         `))}
       `}

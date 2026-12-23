@@ -21,8 +21,9 @@ export const YoutubeEmbedItem: FC<ItemProps<TYoutubeEmbedItem>> = ({ item, secti
   const { url } = item.commonParams;
   const layoutId = useLayoutContext();
   const layoutParams = layoutId ? item.layoutParams[layoutId] : null;
-  const { radius: itemRadius, blur: itemBlur, opacity: itemOpacity } = useEmbedVideoItem(item, sectionId);
-  const itemAngle = useItemAngle(item, sectionId);
+  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
+  const { radius: itemRadius, blur: itemBlur, opacity: itemOpacity } = useEmbedVideoItem(item, sectionId, wrapper);
+  const itemAngle = useItemAngle(item, sectionId, wrapper);
   const YT = useYouTubeIframeApi();
   const [div, setDiv] = useState<HTMLDivElement | null>(null);
   const [player, setPlayer] = useState<YTPlayer | undefined>(undefined);
@@ -116,6 +117,7 @@ export const YoutubeEmbedItem: FC<ItemProps<TYoutubeEmbedItem>> = ({ item, secti
     <LinkWrapper url={item.link?.url} target={item.link?.target} download={item.link?.download}>
       <div
         className={`embed-youtube-video-wrapper-${item.id}`}
+        ref={setWrapper}
         onMouseEnter={() => {
           if (!player || !layoutParams || layoutParams.play !== 'on-hover' || isCoverVisible) return;
           player.playVideo();

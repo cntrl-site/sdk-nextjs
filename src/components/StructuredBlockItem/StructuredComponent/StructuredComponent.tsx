@@ -6,6 +6,7 @@ import { useLayoutContext } from '../../useLayoutContext';
 import { useItemGeometry } from '../../../ItemGeometry/useItemGeometry';
 import { mergeComponentSettings } from '../../../utils/mergeComponentSettings';
 import { pendingElementProps, useComponentElement } from '../../../common/useComponentElement';
+import { LinkWrapper } from '../../items/LinkWrapper';
 
 interface Props {
   block: StructuredBlock<StructuredBlockType.Component>;
@@ -28,9 +29,16 @@ export const StructuredComponent: FC<Props> = ({ block }) => {
     ...layoutParameters,
     settings: mergeComponentSettings(layoutParameters.settings, commonParameters?.settings)
   } : undefined;
+  const hasLink = Boolean(block.link?.url);
 
   return (
-    <>
+    <LinkWrapper
+      url={block.link?.url}
+      target={block.link?.target}
+      download={block.link?.download}
+      // the component's own hit area takes the click, as on a component item
+      style={hasLink ? { pointerEvents: 'none' } : undefined}
+    >
       <div
         key={keepsServerMarkup ? 'pending' : 'ready'}
         className={`custom-component-${block.id}`}
@@ -48,6 +56,7 @@ export const StructuredComponent: FC<Props> = ({ block }) => {
             portalId="component-portal"
             content={block.commonParams.content}
             {...parameters}
+            hasLink={hasLink}
           />
         )}
       </div>
@@ -55,7 +64,7 @@ export const StructuredComponent: FC<Props> = ({ block }) => {
       .custom-component-${block.id} {
         width: 100%;
         height: 100%;
-        pointer-events: auto;
+        pointer-events: ${hasLink ? 'none' : 'auto'};
       }
       ${getLayoutStyles(layouts, layoutValues, ([layoutParams]) => {
       return (`
@@ -67,6 +76,6 @@ export const StructuredComponent: FC<Props> = ({ block }) => {
         `);
     })}`}
       </JSXStyle>
-    </>
+    </LinkWrapper>
   );
 };

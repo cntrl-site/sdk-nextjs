@@ -5,7 +5,7 @@ import { useLayoutContext } from '../useLayoutContext';
 const DEFAULT_COLOR = 'rgba(0, 0, 0, 1)';
 const EMPTY_FONT_VARIATION: Record<string, number> = {};
 
-export const useRichTextItemValues = (item: RichTextItem, sectionId: string) => {
+export const useRichTextItemValues = (item: RichTextItem, sectionId: string, timelineElement?: HTMLElement | null) => {
   const layoutId = useLayoutContext();
   const blur = useKeyframeValue(
     item,
@@ -17,7 +17,8 @@ export const useRichTextItemValues = (item: RichTextItem, sectionId: string) => 
     },
     (animator, scroll, value) => value !== undefined ? animator.getBlur({ blur: value }, scroll).blur : undefined,
     sectionId,
-    [layoutId]
+    [layoutId],
+    timelineElement
   );
 
   const letterSpacing = useKeyframeValue(

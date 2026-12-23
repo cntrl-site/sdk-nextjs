@@ -3,6 +3,7 @@ import React, {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react';
 import { useCntrlContext } from '../../../provider/useCntrlContext';
 import { useLayoutContext } from '../../useLayoutContext';
@@ -45,7 +46,8 @@ export const CompoundChild: FC<ChildItemProps> = ({ item, sectionId, isParentVis
     item.commonParams?.pointerEvents ?? 'when_visible',
     isParentVisible
   );
-  const itemScale = useItemScale(item, sectionId);
+  const [inner, setInner] = useState<HTMLDivElement | null>(null);
+  const itemScale = useItemScale(item, sectionId, inner);
   const interactionCtrl = useItemInteractionCtrl(item.id);
   const triggers = useItemTriggers(interactionCtrl);
   const wrapperStateProps = interactionCtrl?.getState<number>(['top', 'left', 'width', 'height']);
@@ -103,6 +105,7 @@ export const CompoundChild: FC<ChildItemProps> = ({ item, sectionId, isParentVis
     >
       <div
         className={`item-${item.id}-inner`}
+        ref={setInner}
         style={{
           transition: innerStateProps?.transition ?? 'none',
           ...(scale !== undefined ? { transform: `scale(${scale})` } : {}),

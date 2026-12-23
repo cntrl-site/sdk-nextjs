@@ -1,9 +1,11 @@
 import { getLayoutStyles, StructuredBlockAny } from '@cntrl-site/sdk';
-import { FC, useId } from 'react';
+import { FC, useId, useState } from 'react';
 import JSXStyle from 'styled-jsx/style';
 import { useCntrlContext } from '../../provider/useCntrlContext';
+import { useLayoutContext } from '../useLayoutContext';
 import { blockPlacement } from './blockPlacement';
 import { blocksMap, UnknownBlock } from './blocksMap';
+import { blockAnimationStyles, useBlockAnimation } from './useBlockAnimation';
 
 export interface StructuredBlockItemProps<I extends StructuredBlockAny> {
   block: I;
@@ -22,12 +24,16 @@ export const StructuredBlockItem: FC<Props> = ({ block, readingWidth, hasGap }) 
   const reactId = useId();
   const id = `${reactId}-item-${block.id}`;
   const { layouts } = useCntrlContext();
+  const layoutId = useLayoutContext();
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  useBlockAnimation(element, layoutId !== undefined ? block.area[layoutId]?.animation : undefined);
   const layoutValues: Record<string, any>[] = [block.area, block.layoutParams, block.hidden ?? {}];
   const BlockComponent = blocksMap[block.type] ?? UnknownBlock;
   return (
-    <div className={`structured-block-item-${block.id}`}>
+    <div ref={setElement} className={`structured-block-item-${block.id}`}>
       <BlockComponent block={block} readingWidth={readingWidth} />
       <JSXStyle id={id}>{`
+        ${blockAnimationStyles(`structured-block-item-${block.id}`, layouts, block.area)}
         ${getLayoutStyles(layouts, layoutValues, ([area, layoutParams, hidden]) => (`
           .structured-block-item-${block.id} {
             display: ${hidden ? 'none' : 'block'};

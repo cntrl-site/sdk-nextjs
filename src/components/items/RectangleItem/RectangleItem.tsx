@@ -17,6 +17,7 @@ export const RectangleItem: FC<ItemProps<TRectangleItem>> = ({ item, sectionId, 
   const reactId = useId();
   const id = `${reactId}-rect-${item.id}`;
   const { layouts } = useCntrlContext();
+  const [ref, setRef] = useState<HTMLDivElement | null>(null);
   const {
     fill: itemFill,
     radius: itemRadius,
@@ -24,15 +25,14 @@ export const RectangleItem: FC<ItemProps<TRectangleItem>> = ({ item, sectionId, 
     strokeFill: itemStrokeFill,
     blur: itemBlur,
     backdropBlur: itemBackdropBlur
-  } = useRectangleItem(item, sectionId);
-  const itemAngle = useItemAngle(item, sectionId);
+  } = useRectangleItem(item, sectionId, ref);
+  const itemAngle = useItemAngle(item, sectionId, ref);
   const stateParams = interactionCtrl?.getState<any>(['angle', 'blur', 'backdropBlur']);
   const stateFillParams = interactionCtrl?.getState<any>(['fill', 'strokeWidth', 'radius', 'strokeFill']);
   const stateFillLayers = stateFillParams?.styles?.fill;
   const fillTransition = stateFillParams?.transition ?? 'none';
   const styles = stateParams?.styles ?? {};
   const layoutValues: Record<string, any>[] = [item.area, item.layoutParams];
-  const [ref, setRef] = useState<HTMLDivElement | null>(null);
   useRegisterResize(ref, onResize);
   useItemGeometry(item.id, ref);
   const backdropBlur = getStyleFromItemStateAndParams(styles?.backdropBlur, itemBackdropBlur);

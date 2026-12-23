@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { Layout, Section, StructuredBlockType } from '@cntrl-site/sdk';
 import { CntrlContext } from '../../provider/CntrlContext';
 import { CntrlSdkContext } from '../../provider/CntrlSdkContext';
@@ -217,23 +217,55 @@ describe('StructuredContent', () => {
   it('draws a quote in its box and a date as the text it reads as', () => {
     const { container } = draw(section(false));
     expect(container.querySelector('.structured-quote-box-quote')!.textContent!.trim()).toBe('A quote');
-    // its sides grow out past the columns the text is placed on, which it stays on
     expect(css()).toMatch(/\.structured-quote-box-quote \{[^}]*padding: 2vw 3vw 2vw 1vw;[^}]*margin: 0 -3vw 0 -1vw;[^}]*border-radius: 1vw;/);
     expect(css()).toMatch(/\.structured-quote-box-quote \{[^}]*rotate: -4deg;/);
     expect(css()).toMatch(/\.structured-quote-box-quote \{\s*background-color: oklch/);
     expect(container.querySelector('.structured-text-date')!.textContent!.trim()).toBe('23 Sep 2026');
-    // a quote is a quotation of paragraphs, kept from the margins of both
     expect(container.querySelector('.structured-text-quote')!.tagName).toBe('BLOCKQUOTE');
     expect(container.querySelector('.structured-quote-box-quote > p')!.textContent!.trim()).toBe('A quote');
     expect(css()).toMatch(/\.structured-text-quote \{\s*margin: 0;/);
     expect(container.querySelector('.structured-text-date > p')!.textContent!.trim()).toBe('23 Sep 2026');
   });
 
+  it('keeps a text or a quote whose lines a layout fits hidden on that layout until they are, and never a date or a layout that does not fit them', () => {
+    const fitted = <B extends { layoutParams: { desktop: object; mobile: object } }>(served: B) => ({
+      ...served,
+      layoutParams: { desktop: { ...served.layoutParams.desktop, beautify: 'typography' }, mobile: { ...served.layoutParams.mobile, beautify: 'orthography' } }
+    });
+    draw({ ...section(false), structuredContent: [fitted(text), fitted(quote), fitted(date)] } as unknown as Section);
+    const hidden = (id: string) => new RegExp(`\\.structured-text-${id}:not\\(\\[data-rt-fitted\\]\\) \\{\\s*visibility: hidden;`, 'g');
+    const desktop = css().split('@media').filter(rule => rule.includes('min-width: 800px')).join('\n');
+    for (const id of ['text', 'quote']) {
+      expect(desktop).toMatch(hidden(id));
+      expect(css().match(hidden(id))).toHaveLength(1);
+    }
+    expect(css()).not.toMatch(hidden('date'));
+    expect(css()).toMatch(/\.structured-text-text \.rt-hyphen::after \{\s*content: "-\\200B";/);
+  });
+
+  it('hyphenates a text where its clean up says so, as a text whose typography fitted its lines before always did', () => {
+    const cleaned = <B extends { layoutParams: { desktop: object; mobile: object } }>(served: B, desktop: object) => ({
+      ...served,
+      layoutParams: { ...served.layoutParams, desktop: { ...served.layoutParams.desktop, ...desktop } }
+    });
+    draw({
+      ...section(false),
+      structuredContent: [
+        cleaned(text, { hyphens: 'none', hyphenate: true }),
+        cleaned(date, { beautify: 'typography' }),
+        cleaned(quote, { beautify: 'all', hyphenate: false })
+      ]
+    } as unknown as Section);
+    const hyphenated = (id: string) => new RegExp(`\\.structured-text-${id} \\{\\s*hyphens: auto;\\s*-webkit-hyphens: auto;`);
+    expect(css()).toMatch(hyphenated('text'));
+    expect(css()).toMatch(hyphenated('date'));
+    expect(css()).not.toMatch(hyphenated('quote'));
+  });
+
   it('draws a gallery\'s images side by side, its caption under them', () => {
     const { container } = draw(section(false));
     const images = [...container.querySelectorAll<HTMLImageElement>('.structured-gallery-image-gallery')];
     expect(images.map(image => image.alt)).toEqual(['Two views', 'Two views']);
-    // equally wide until their own proportions are known
     expect(images.map(image => image.style.flexGrow)).toEqual(['0.5', '0.5']);
     expect(container.querySelector('.structured-caption-gallery')!.textContent).toBe('Seen from the hill');
     expect(css()).toMatch(/\.structured-caption-gallery \{[^}]*width: min\(45vw, 100%\);[^}]*padding-top: 2vw;[^}]*padding-bottom: 1vw;/);
@@ -251,7 +283,6 @@ describe('StructuredContent', () => {
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('.structured-gallery-row-open > button')];
     expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['Open image 1 of 2', 'Open image 2 of 2']);
     expect(buttons.map(button => button.disabled)).toEqual([false, false]);
-    // the button takes the image's place in the row, and the image fills it
     expect(buttons.map(button => button.style.flexGrow)).toEqual(['0.5', '0.5']);
     expect(buttons.map(button => button.querySelector('img')!.style.flexGrow)).toEqual(['', '']);
     expect(queryByTestId('lightbox')).toBeNull();
@@ -581,5 +612,61 @@ describe('StructuredContent', () => {
     const unordered = { ...header, layoutParams: { ...header.layoutParams, mobile: { ...header.layoutParams.mobile, order: ['image', 'subtitle', 'date'] } } };
     draw({ ...section(true), header: unordered } as unknown as Section);
     expect(css()).toMatch(/\.structured-header-element-title \{[^}]*order: 3;/);
+  });
+
+  it('rounds a gallery\'s images by the radius of each layout, a lightbox\'s buttons with them', () => {
+    const round = { ...gallery, id: 'round', layoutParams: { ...gallery.layoutParams, desktop: { ...gallery.layoutParams.desktop, radius: 0.01 } } };
+    const opening = { ...round, id: 'opening', layoutParams: { ...round.layoutParams, desktop: { ...round.layoutParams.desktop, lightbox: true } } };
+    draw({ ...section(false), structuredContent: [round, opening] } as Section);
+    expect(css()).toMatch(/\.structured-gallery-image-round \{\s*border-radius: 1vw;/);
+    expect(css()).toMatch(/\.structured-gallery-image-round \{\s*border-radius: 0vw;/);
+    expect(css()).toMatch(/\.structured-gallery-image-opening, \.structured-gallery-open-opening \{\s*border-radius: 1vw;/);
+  });
+
+  describe('scroll animation', () => {
+    const animated = block(StructuredBlockType.RichText, 'animated', paragraph('Comes in'), { ...textStyles, rangeStyles: [] }, { ...onGrid, animation: { fade: true, slide: true } });
+    const fading = block(StructuredBlockType.RichText, 'fading', paragraph('Fades in'), { ...textStyles, rangeStyles: [] }, { ...onGrid, animation: { fade: true, slide: false } });
+    const drawAnimated = () => draw({ ...section(false), structuredContent: [animated, fading, text] } as Section);
+    const item = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`.structured-block-item-${id}`)!;
+
+    afterEach(() => {
+      delete (window as any).IntersectionObserver;
+    });
+
+    it('starts an animated block hidden as its animation says, and leaves any other block as it is', () => {
+      drawAnimated();
+      const motionWelcome = /@media \(scripting: enabled\) and \(prefers-reduced-motion: no-preference\) \{\s*/;
+      expect(css()).toMatch(new RegExp(motionWelcome.source + /\.structured-block-item-animated \{\s*opacity: 0;\s*transform: translateY\(20px\);/.source));
+      expect(css()).toMatch(new RegExp(motionWelcome.source + /\.structured-block-item-fading \{\s*opacity: 0;\s*transform: none;/.source));
+      expect(css()).not.toMatch(/\.structured-block-item-text \{[^}]*opacity/);
+      expect(css()).not.toMatch(/\.structured-block-item-text\[data-block-animation/);
+      expect(css()).toMatch(/\.structured-block-item-animated\[data-block-animation="shown"\] \{\s*transition: opacity 1000ms ease, transform 700ms ease;/);
+    });
+
+    it('shows an animated block still where the browser cannot tell when it comes into view', () => {
+      const { container } = drawAnimated();
+      expect(item(container, 'animated').dataset.blockAnimation).toBe('still');
+      expect(item(container, 'text').dataset.blockAnimation).toBeUndefined();
+    });
+
+    it('plays a block coming up onto the screen, shows one coming down onto it still, and hides one gone below it to play again', () => {
+      let onCrossing: IntersectionObserverCallback = () => {};
+      (window as any).IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
+        onCrossing = callback;
+        return { observe: jest.fn(), unobserve: jest.fn(), disconnect: jest.fn() };
+      });
+      const { container } = drawAnimated();
+      const element = item(container, 'animated');
+      const cross = (isIntersecting: boolean, top: number) => act(() => {
+        onCrossing([{ target: element, isIntersecting, boundingClientRect: { top } } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+      });
+      expect(element.dataset.blockAnimation).toBeUndefined();
+      cross(true, 400);
+      expect(element.dataset.blockAnimation).toBe('shown');
+      cross(false, 2000);
+      expect(element.dataset.blockAnimation).toBeUndefined();
+      cross(true, -50);
+      expect(element.dataset.blockAnimation).toBe('still');
+    });
   });
 });

@@ -5,6 +5,7 @@ import { ArticleRectContext } from '../provider/ArticleRectContext';
 import { KeyframesContext } from '../provider/KeyframesContext';
 import { AnimationData, Animator } from '../utils/Animator/Animator';
 import { useLayoutContext } from '../components/useLayoutContext';
+import { useKeyframeTimeline } from './useKeyframeTimeline';
 
 export type AnimatorGetter<T> = (animator: Animator, scroll: number, value: T) => T;
 type ItemParamGetter<T> = (item: ItemAny, layoutId: string | undefined) => T;
@@ -16,7 +17,8 @@ export function useKeyframeValue<T>(
   itemParamsGetter: ItemParamGetter<T>,
   animatorGetter: AnimatorGetter<T>,
   sectionId: string,
-  deps: DependencyList = emptyDeps
+  deps: DependencyList = emptyDeps,
+  timelineElement?: HTMLElement | null
 ): T {
   const animatorGetterRef = useRef(animatorGetter);
   const itemParamsGetterRef = useRef(itemParamsGetter);
@@ -28,6 +30,7 @@ export function useKeyframeValue<T>(
   const layoutId = useLayoutContext();
   const keyframesRepo = useContext(KeyframesContext);
   const keyframes = useMemo(() => keyframesRepo.getItemKeyframes(item.id).filter(kf => kf.type === type), [item.id, keyframesRepo, type]);
+  const isOnTimeline = useKeyframeTimeline(timelineElement, item, type, sectionId);
   const paramValue = useMemo<T>(() => {
     return itemParamsGetterRef.current(item, layoutId);
   }, [item, layoutId, ...deps]);
@@ -51,10 +54,13 @@ export function useKeyframeValue<T>(
   const handleKeyframeValue = useCallback((scroll: number) => {
     if (!animator) return;
     const newValue = animatorGetterRef.current(animator, scroll, paramValue);
-    if (!isEqual(newValue, adjustedValueRef.current)) {
+    const isChanged = isOnTimeline
+      ? (newValue === 0) !== (adjustedValueRef.current === 0)
+      : !isEqual(newValue, adjustedValueRef.current);
+    if (isChanged) {
       setAdjustedValue(newValue);
     }
-  }, [animator, paramValue]);
+  }, [animator, paramValue, isOnTimeline]);
 
   useEffect(() => {
     setAdjustedValue(paramValue);
